@@ -476,7 +476,7 @@ export function TopologyPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="控制面板"
-        subtitle="一个主题一条泳道：数据源 → 数据抽取 → 任务。图按引用关系自动排布；拖动题头右缘可调列宽（双击复位），拖动任务把手可改匹配顺序，双击卡片进入编辑。"
+        subtitle="一个主题一条泳道：数据源 → 数据抽取 → 任务。拖动题头右缘调列宽（双击复位），拖动任务把手改匹配顺序，双击卡片进编辑。"
         actions={
           <>
             <Button

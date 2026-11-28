@@ -353,7 +353,7 @@ export function TaskEditorDrawer({
             <div className="space-y-3">
               <SectionIntro
                 title="判定（第 6 步）"
-                body="用投递返回的结果判断成败。规则从上往下执行，命中第一条就停；可以按条件分支，也可以按字段取值分流，分支里还能继续写规则。分类结果会带入死信，也决定这条死信能不能改报文重投。"
+                body="用投递结果判断成败：规则从上往下执行，命中第一条即停；可按条件或字段取值分支。分类结果会带入死信，也决定能否改报文重投。"
               />
               {spec.target.kind === "db" && (
                 <div className="flex items-start gap-3 rounded-lg bg-warn-soft px-3 py-2 text-[11.5px] leading-relaxed text-warn">
