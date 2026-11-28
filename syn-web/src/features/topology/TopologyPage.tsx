@@ -144,7 +144,7 @@ export function TopologyPage() {
         `数据源 ${snapshot.summary.datasources} · 数据抽取 ${snapshot.summary.sources} · 任务 ${snapshot.summary.tasks}；文件含连接串明文，请按密钥保管`,
       );
     } catch (err) {
-      toast.error("导出失败", err instanceof Error ? err.message : "接口不可达");
+      toast.error("导出失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试");
     }
   };
 
@@ -215,7 +215,7 @@ export function TopologyPage() {
       setArchive(null);
       setImportUrls({});
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "接口不可达");
+      setImportError(err instanceof Error ? err.message : "无法连接服务，请稍后重试");
     } finally {
       setImporting(false);
     }
@@ -240,7 +240,7 @@ export function TopologyPage() {
         { id: node.task!.id, enabled: next },
         {
           onSuccess: () => toast.success(next ? "已启用" : "已停用", "已通知各副本刷新执行器快照"),
-          onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "接口不可达"),
+          onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
           onSettled: settled,
         },
       ),
@@ -255,8 +255,8 @@ export function TopologyPage() {
         toggleSource.mutate(
           { id: node.source!.id, enabled: next },
           {
-            onSuccess: () => toast.success(label, "调度器下一拍按新状态跑"),
-            onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "接口不可达"),
+            onSuccess: () => toast.success(label, "下一轮调度会按新状态执行"),
+            onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
             onSettled: settled,
           },
         ),
@@ -269,7 +269,7 @@ export function TopologyPage() {
           { id: node.datasource!.id, enabled: next },
           {
             onSuccess: () => toast.success(label, "已建好的连接池会按新状态下线 / 重建"),
-            onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "接口不可达"),
+            onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
             onSettled: settled,
           },
         ),
@@ -295,7 +295,7 @@ export function TopologyPage() {
               toast.error("连不上", result.message);
             }
           },
-          onError: (err) => toast.error("测试失败", err instanceof Error ? err.message : "接口不可达"),
+          onError: (err) => toast.error("测试失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
           onSettled: settled,
         },
       ),
@@ -329,7 +329,7 @@ export function TopologyPage() {
             );
           }
         },
-        onError: (err) => toast.error("拉取失败", err instanceof Error ? err.message : "接口不可达"),
+        onError: (err) => toast.error("拉取失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
         onSettled: settled,
       }),
     );
@@ -374,7 +374,7 @@ export function TopologyPage() {
               next.exclusive ? "已设为独占" : "已取消独占",
               `${next.exclusive ? "命中后停止匹配" : "命中后继续匹配下一个任务"}；版本 +1，已通知各副本刷新执行器快照`,
             ),
-          onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "接口不可达"),
+          onError: (err) => toast.error("操作失败", err instanceof Error ? err.message : "无法连接服务，请稍后重试"),
           onSettled: settled,
         },
       ),
@@ -484,7 +484,7 @@ export function TopologyPage() {
               size="sm"
               icon={<Download className="size-3.5" />}
               onClick={() => void exportPanel()}
-              title="导出面板结构与全部组件配置（含连接串明文，仅本接口破例）"
+              title="导出面板结构与全部组件配置（含明文连接串，请妥善保管）"
             >
               导出
             </Button>
@@ -503,7 +503,7 @@ export function TopologyPage() {
               icon={<RefreshCw className="size-3.5" />}
               onClick={() => {
                 void Promise.all([refetchDs(), refetchSources(), refetchTasks()]);
-                toast.info("已刷新", "按服务端最新配置重排泳道");
+                toast.info("已刷新", "按最新配置重排泳道");
               }}
             >
               刷新

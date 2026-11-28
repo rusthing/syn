@@ -214,7 +214,7 @@ export function validateSpec(spec: TaskSpec): SpecIssue[] {
       });
     }
     if (row.on_null === "fallback" && row.default === undefined) {
-      issues.push({ path: at, kind: "missing", message: "on_null=fallback 时必须填 default 兜底值" });
+      issues.push({ path: at, kind: "missing", message: "选择「来源为空时写默认值」时必须填写默认值" });
     }
     (row.fn ?? []).forEach((t, k) => {
       const name = t.split("(")[0].trim();
@@ -441,7 +441,7 @@ function validateRule(at: string, rule: Rule, issues: SpecIssue[], depth: number
     return;
   }
   if (!rule.on.trim()) {
-    issues.push({ path: `${at}.on`, kind: "missing", message: "switch 必须写判别字段" });
+    issues.push({ path: `${at}.on`, kind: "missing", message: "按字段分流时必须选判别字段" });
   }
   if (rule.cases.length === 0) {
     issues.push({ path: `${at}.cases`, kind: "missing", message: "switch 至少要有一个 case" });

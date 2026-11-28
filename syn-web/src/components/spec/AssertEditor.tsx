@@ -154,7 +154,7 @@ export function AssertEditor({
                 <td className="px-2 py-1.5">
                   <Input
                     value={assert.field ?? ""}
-                    placeholder={effectiveScope === "status" ? "状态码不需要路径" : "$.after.id"}
+                    placeholder={effectiveScope === "status" ? "状态码不需要填路径" : "$.after.id"}
                     disabled={effectiveScope === "status"}
                     spellCheck={false}
                     aria-label="取值路径"

@@ -573,7 +573,7 @@ export function preview(spec: TaskSpec, record: unknown, options: PreviewOptions
       stage: "transport",
       ok: true,
       title: "待真实写库",
-      detail: "本地预演不连库；勾选「真实投递」由服务端写，判定只看 affected",
+      detail: "本地预演不连数据库；勾选「真实投递」时才真正写入，判定只看影响行数",
     });
     return {
       task,
@@ -608,7 +608,7 @@ export function preview(spec: TaskSpec, record: unknown, options: PreviewOptions
     stage: "transport",
     ok: true,
     title: "待真实投递",
-    detail: "本地预演不发送请求；勾选「真实投递」由服务端判定",
+    detail: "本地预演不发送请求；勾选「真实投递」时才由系统真正执行",
   });
 
   return {

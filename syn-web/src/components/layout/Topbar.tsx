@@ -85,7 +85,7 @@ export function Topbar() {
           type="button"
           onClick={() => reload.mutate()}
           disabled={reload.isPending}
-          title="让执行器重新读取 syn_task 里的配置（不重启进程）"
+          title="让执行器重新读取任务配置，不用重启"
           className="flex h-8 items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft px-2.5 text-[12px] font-medium text-accent-strong transition-colors hover:bg-accent/15 disabled:opacity-50"
         >
           <Zap className="size-3.5" strokeWidth={2} />

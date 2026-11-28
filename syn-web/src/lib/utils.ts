@@ -30,7 +30,7 @@ export function jsonError(value: string | null | undefined): string | null {
     JSON.parse(value);
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : "JSON 格式错误";
+    return error instanceof Error ? error.message : "JSON 格式不正确";
   }
 }
 

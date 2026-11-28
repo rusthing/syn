@@ -49,7 +49,7 @@ export function Sidebar() {
     const next: DataMode = mode === "mock" ? "live" : "mock";
     setDataMode(next);
     toast.info(
-      next === "mock" ? "已切换到演示数据" : "已切换到实时接口",
+      next === "mock" ? "已切换到演示数据" : "已切换到实时数据",
       next === "mock" ? "数据来自内存样例，不会写库" : endpointLabel(),
     );
   };
@@ -112,7 +112,7 @@ export function Sidebar() {
           <div className="mt-1 flex items-center gap-1.5">
             <span className={cn("size-1.5 rounded-full", mode === "live" ? "bg-success" : "bg-warn")} />
             <span className="text-[12px] font-medium text-ink">
-              {mode === "live" ? "实时接口" : "演示数据"}
+              {mode === "live" ? "实时数据" : "演示数据"}
             </span>
           </div>
           <div className="mt-0.5 truncate font-mono text-[10px] text-muted" title={endpointLabel()}>
@@ -124,7 +124,7 @@ export function Sidebar() {
             className="mt-2 flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface text-[11.5px] font-medium text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
           >
             <Settings2 className="size-3" />
-            切换为{mode === "live" ? "演示数据" : "实时接口"}
+            切换为{mode === "live" ? "演示数据" : "实时数据"}
           </button>
         </div>
 

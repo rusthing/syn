@@ -182,7 +182,7 @@ export function SourceEditorDrawer({
             <Field label="名称" required error={err("name")}>
               <Input value={draft.name} placeholder="区域增量拉取" onChange={(e) => patch({ name: e.target.value })} />
             </Field>
-            <Field label="抽取方式" hint="SQL 库表可选全量快照 / 游标增量；http 按页全量拉接口，只用于首次同步">
+            <Field label="抽取方式" hint="数据库表可选全量快照或按游标增量；接口方式按页整体拉取，只用于首次同步">
               <Select
                 value={draft.kind}
                 onChange={(e) => switchKind(e.target.value as SourceSaveInput["kind"])}
@@ -207,7 +207,7 @@ export function SourceEditorDrawer({
                 onChange={(e) => patch({ intervalDuration: e.target.value })}
               />
             </Field>
-            <Field label="单批行数" required error={err("batchSize")} hint="1..=5000；也是快照分批的大小">
+            <Field label="单批行数" required error={err("batchSize")} hint="1 到 5000；也是快照分批的大小">
               <Input
                 type="number"
                 min={1}
@@ -226,7 +226,7 @@ export function SourceEditorDrawer({
         <section className="space-y-3 border-t border-line/70 pt-4">
           <SectionTitle
             title="抽取定义"
-            hint={isSql ? "表名与游标字段填好后，取数 SQL 由系统生成" : "HTTP 全量分页：一轮推一页，翻到底自动完成"}
+            hint={isSql ? "表名与游标字段填好后，取数 SQL 由系统生成" : "接口分页拉取：一轮拉一页，翻到底自动完成"}
           />
 
           {isSql && (
@@ -234,7 +234,7 @@ export function SourceEditorDrawer({
               <ModeCard
                 active={mode === "cursor"}
                 title="游标增量"
-                desc="按主游标 + 决胜字段定时拉，捕获不到物理删除"
+                desc="按主游标和决胜字段定时拉取，物理删除不会被捕获"
                 onClick={() => patchSpec({ mode: "cursor" })}
               />
               <ModeCard
@@ -322,7 +322,7 @@ export function SourceEditorDrawer({
                       label="主游标字段"
                       required
                       error={err("spec.cursor_field")}
-                      hint="时间戳 / 自增 ID，按库里真实列名（区分大小写）"
+                      hint="时间戳 / 自增编号，按库里真实列名（区分大小写）"
                     >
                       <Input
                         value={spec.cursor_field ?? ""}
@@ -392,7 +392,7 @@ export function SourceEditorDrawer({
                 </Field>
               )}
 
-              <Field label="取数 SQL（预览）" hint="只读：最终执行形态；手写 SQL 会被包成子查询">
+              <Field label="取数 SQL（预览）" hint="只读：实际执行的样子；手写的 SQL 会被包成子查询">
                 <pre className="max-h-[190px] overflow-auto rounded-lg bg-sunken/70 p-3 font-mono text-[11.5px] leading-relaxed text-ink-soft">
                   {buildSourceSql(spec, draft.batchSize)}
                 </pre>

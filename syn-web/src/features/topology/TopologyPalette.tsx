@@ -17,14 +17,14 @@ const ADDABLE = [
     label: "数据源",
     icon: Database,
     accent: "text-info",
-    hint: "连接配置：类型、连接串、账号。连接串脱敏存储，服务端不回显明文。",
+    hint: "连接配置：类型、连接串、账号。连接串会脱敏保存，系统不会显示明文。",
   },
   {
     kind: "source" as const,
     label: "数据抽取",
     icon: Radio,
     accent: "text-violet",
-    hint: "从业务库周期取数的抽取定义：选数据源、表与游标字段。CDC 源在数据抽取页登记。",
+    hint: "按周期从业务库取数的抽取定义：选数据源、表与游标字段。变更捕获类来源在数据抽取页登记。",
   },
   {
     kind: "task" as const,

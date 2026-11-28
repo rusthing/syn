@@ -56,7 +56,7 @@ export function validateSource(input: SourceSaveInput): SourceIssue[] {
     else if (Number(m[1]) * DURATION_MS[m[2]] < 1000) push("intervalDuration", "调度间隔不能小于 1s");
   }
   if (!Number.isInteger(input.batchSize) || input.batchSize < 1 || input.batchSize > 5000) {
-    push("batchSize", "单批行数需在 1..=5000 之间");
+    push("batchSize", "单批行数需在 1 到 5000 之间");
   }
 
   const spec = input.spec ?? {};
@@ -124,11 +124,11 @@ function validateHttp(spec: SourceSpec, push: (path: string, message: string) =>
   }
 
   // 复制 sql 源的配置改成 http 时最容易留下这些字段：后端按 http 跑会静默忽略
-  if (spec.datasource) push("spec.datasource", "http 取数不使用该字段：分页拉接口没有库表的概念");
-  if (spec.table) push("spec.table", "http 取数不使用该字段：分页拉接口没有表名");
-  if (spec.sql !== undefined) push("spec.sql", "http 取数不使用该字段：分页拉接口没有 SQL");
+  if (spec.datasource) push("spec.datasource", "接口取数不需要这个字段：分页拉取没有库表的概念");
+  if (spec.table) push("spec.table", "接口取数不需要这个字段：分页拉取没有表名");
+  if (spec.sql !== undefined) push("spec.sql", "接口取数不需要这个字段：分页拉取没有 SQL");
   if (spec.cursor_field || spec.tie_field) {
-    push("spec.cursor_field", "http 取数不使用该字段：分页拉接口没有游标字段");
+    push("spec.cursor_field", "接口取数不需要这个字段：分页拉取没有游标字段");
   }
 }
 

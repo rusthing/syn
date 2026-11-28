@@ -58,7 +58,7 @@ export const operatorMeta = (op: Operator): OperatorMeta =>
 export const SCOPES: Array<{ value: Scope; label: string; hint: string }> = [
   { value: "record", label: "记录", hint: "sink 送进来的原始变更记录" },
   { value: "body", label: "报文体", hint: "守卫段 = 映射后的请求体；判定段 = 下游响应体" },
-  { value: "status", label: "状态码", hint: "下游返回的 HTTP 状态码" },
+  { value: "status", label: "状态码", hint: "下游返回的状态码" },
 ];
 
 /* ------------------------------ 条件分组 ------------------------------ */
@@ -114,20 +114,20 @@ export const BODY_MODES: Array<{ value: BodyMode; label: string; hint: string }>
 export const ON_EMPTY: Array<{ value: OnEmpty; label: string; hint: string }> = [
   { value: "keep", label: "保持空值", hint: "空串就发空串（默认，与老脚本一致）" },
   { value: "keep_original", label: "回退原值", hint: "去后缀去空了就别去" },
-  { value: "omit", label: "省略字段", hint: "报文里不出现这个键" },
-  { value: "null", label: "写成 null", hint: "键在，值是 null" },
+  { value: "omit", label: "省略该字段", hint: "报文里不出现这个键" },
+  { value: "null", label: "写成空值", hint: "字段存在，值为空" },
 ];
 
 /**
  * 来源为 null（含路径不存在）时逐行的选择。
  *
  * 默认「省略」：下游收不到这个键，通常等于保持原值，比显式 null 安全；
- * 需要清空字段的行才改成「写 null」。
+ * 需要清空字段的行才改成「写空值」。
  */
 export const ON_NULL: Array<{ value: OnNull; label: string; hint: string }> = [
   { value: "omit", label: "省略", hint: "报文里不出现这个键（默认）" },
-  { value: "keep", label: "写 null", hint: "键在，值是 null（要清空下游字段时用）" },
-  { value: "fallback", label: "写默认值", hint: "来源为 null / 路径不存在时写入该行 default 兜底值" },
+  { value: "keep", label: "写空值", hint: "字段存在，值为空（要清空下游字段时用）" },
+  { value: "fallback", label: "写默认值", hint: "来源为空或路径不存在时写入这一行的默认值" },
 ];
 
 export const VERDICTS: Array<{
@@ -138,7 +138,7 @@ export const VERDICTS: Array<{
   note: string;
 }> = [
   { value: "success", label: "成功", tone: "success", http: 200, note: "提交 offset" },
-  { value: "skip", label: "跳过", tone: "muted", http: 200, note: "提交 offset，记日志" },
+  { value: "skip", label: "跳过", tone: "muted", http: 200, note: "提交进度并记日志" },
   { value: "fatal", label: "失败", tone: "danger", http: 400, note: "确定性失败，进死信" },
   { value: "retriable", label: "重试", tone: "warn", http: 503, note: "交还 sink 重试" },
 ];

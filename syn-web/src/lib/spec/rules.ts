@@ -284,7 +284,7 @@ export const RULE_PRESETS: RulePreset[] = [
   },
   {
     label: "200 且业务码 > 0",
-    hint: "跨作用域合取：状态码 200 且响应体 $.result > 0 才成功",
+    hint: "同时判断：状态码为 200 且返回内容里 result 大于 0 才算成功",
     build: () => ({
       kind: "if",
       branches: [
@@ -300,7 +300,7 @@ export const RULE_PRESETS: RulePreset[] = [
   },
   {
     label: "业务码为负",
-    hint: "响应体里的业务码 < 0 时判失败；字段名按你的下游改",
+    hint: "返回内容里的业务码小于 0 时判失败；字段名按你的下游接口改",
     build: () => ({
       kind: "if",
       branches: [

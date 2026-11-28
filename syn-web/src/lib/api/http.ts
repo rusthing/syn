@@ -51,7 +51,7 @@ export class ApiError extends Error {
 }
 
 const RESULT_PREFIX: Record<number, string> = {
-  [-1]: "参数不合法：",
+  [-1]: "填写内容不合法：",
   [-2]: "",
   [-3]: "服务处理失败：",
 };
@@ -63,13 +63,13 @@ export function describeApiError(
   detail: string | undefined,
 ): string {
   if (status === 401) return "登录状态已失效，请重新登录";
-  if (status === 403) return "无权访问该接口";
+  if (status === 403) return "没有权限执行这个操作";
   if (status === 404 || status === 405) {
     return `接口不存在（HTTP ${status}）：syn-svr 尚未提供该能力，或网关前缀没配对`;
   }
   if (status === 429) return "请求过于频繁，请稍后重试";
   if (status >= 500) return msg || detail || `服务端异常（HTTP ${status}）`;
-  const text = msg || detail || "请求失败";
+  const text = msg || detail || "操作没有成功，请稍后重试";
   return `${RESULT_PREFIX[result ?? 0] ?? ""}${text}`;
 }
 
@@ -150,7 +150,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (!payload) {
     if (response.ok && response.status === 204) return undefined as T;
     throw new ApiError(
-      `服务返回了非 JSON 响应（HTTP ${response.status}），检查 ${API_BASE || "接口前缀"} 是否被正确反代`,
+      `服务返回了非 JSON 响应（HTTP ${response.status}），检查 ${API_BASE || "访问地址前缀"} 是否被正确反代`,
       response.status,
     );
   }

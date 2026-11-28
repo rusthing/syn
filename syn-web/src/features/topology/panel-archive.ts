@@ -299,7 +299,7 @@ export function parseArchive(text: string): ArchiveParseResult {
   const expected = deriveStructure(sources, tasks);
   const expectedSummary = summarize(datasources, sources, tasks);
   if (raw.panel !== undefined && !sameStructure(raw.panel, expected)) {
-    warnings.push("文件里的结构摘要与组件数据不一致，已按组件数据重建（组件为准）");
+    warnings.push("文件里的结构摘要与组件数据不一致，已按组件数据重建（以组件为准）");
   }
   if (raw.summary !== undefined && !sameSummary(raw.summary, expectedSummary)) {
     warnings.push("文件里的计数摘要与组件数据不一致，已按组件数据重算");

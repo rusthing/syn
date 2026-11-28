@@ -119,9 +119,9 @@ export function MappingEditor({
                 <td className="px-2 py-1.5">
                   <Select
                     value={row.on_null ?? "omit"}
-                    aria-label="来源为 null 时"
+                    aria-label="来源为空时"
                     className="h-8 w-full text-[11px]"
-                    title="来源为 null（含路径不存在）时：省略该字段，显式写 null，还是写入默认值"
+                    title="当来源为空（含路径不存在）时：省略该字段、写成空值，还是写入默认值"
                     onChange={(e) => {
                       const onNull = e.target.value as OnNull;
                       update(i, {

@@ -188,7 +188,7 @@ function StageDetail({ spec, stage }: { spec: TaskSpec; stage: TaskStage }) {
             )}
           </Section>
           <Section title="空值">
-            <Row label="来源为 null">
+            <Row label="来源为空">
               {(() => {
                 const rows = spec.mapping?.rows ?? [];
                 const keep = rows.filter((row) => row.on_null === "keep").length;

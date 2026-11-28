@@ -126,7 +126,7 @@ export function SourcesPage() {
                 toggle.mutate(
                   { id: source.id, enabled: next },
                   {
-                    onSuccess: () => toast.success(next ? "已启用" : "已停用", "调度由 jobx 的计划任务触发"),
+                    onSuccess: () => toast.success(next ? "已启用" : "已停用", "由计划任务按时触发"),
                     onError: (err: Error) => toast.error("操作失败", err.message),
                   },
                 )
@@ -274,7 +274,7 @@ function SourceCard({
             {source.kind === "http"
               ? (source.spec.url ?? "—")
               : source.spec.sql !== undefined
-                ? "手写 SQL（见下方预览）"
+                ? "手写 SQL（可在下方预览）"
                 : (source.spec.table ?? "—")}
           </dd>
         </div>

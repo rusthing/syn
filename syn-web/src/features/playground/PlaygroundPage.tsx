@@ -113,7 +113,7 @@ export function PlaygroundPage() {
     try {
       const reply = await deliver(topic, record);
       setLiveReply(reply);
-      toast.info(`服务端结论：${reply.result}`, reply.detail ?? reply.code);
+      toast.info(`系统给出的结论：${reply.result}`, reply.detail ?? reply.code);
     } catch (err) {
       toast.error("投递失败", err instanceof Error ? err.message : String(err));
     } finally {
@@ -169,7 +169,7 @@ export function PlaygroundPage() {
           <Panel>
             <PanelHeader
               title="记录报文"
-              subtitle="sink 送进来的那条 JSON：op + before/after"
+              subtitle="下游收到的那条 JSON：操作类型与变更前后内容"
               actions={
                 <Badge tone="muted" mono>
                   {recordText.length} B
@@ -225,7 +225,7 @@ export function PlaygroundPage() {
               </div>
               {!live && (
                 <p className="rounded-md bg-warn-soft/70 px-2 py-1.5 text-[10.5px] leading-snug text-warn">
-                  当前是演示模式：预演在浏览器里跑同一套规则，「真实投递」需要切到实时接口。
+                  当前是演示模式：预演在浏览器里跑同一套规则，「真实投递」需要切到实时数据。
                 </p>
               )}
             </div>
@@ -283,7 +283,7 @@ export function PlaygroundPage() {
           {liveReply && (
             <Panel className="border-accent/30">
               <PanelHeader
-                title="服务端结论"
+                title="系统给出的结论"
                 subtitle={`POST /syn/sync/${topic}`}
                 actions={<VerdictBadge verdict={liveReply.result} dot />}
               />

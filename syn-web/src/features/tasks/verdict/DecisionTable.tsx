@@ -324,7 +324,7 @@ function rowCells(row: Row) {
         tagTone: "sw" as const,
         label: `switch · 按 ${scope === "status" ? "状态码" : `${scopeLabel(scope)} ${row.rule.on}`} 分流`,
         status: "—",
-        field: scope === "status" ? "状态码" : row.rule.on || "（未填字段）",
+        field: scope === "status" ? "状态码" : row.rule.on || "（未填写）",
         extra: `${row.rule.cases.length} 个 case · default ${blockOutcomeText(row.rule.default ?? [])}`,
         verdict: tail.verdict,
         code: tail.code,

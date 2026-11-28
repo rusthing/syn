@@ -463,7 +463,7 @@ let SOURCES: SyncSource[] = [
   },
   {
     id: "1900000000000000013",
-    name: "人员主数据（HTTP 分页）",
+    name: "人员主数据（分页拉取）",
     kind: "http",
     topic: "source:adt_person",
     enabled: false,
@@ -478,7 +478,7 @@ let SOURCES: SyncSource[] = [
     cursor: { position: "c-88213", updated_ms: String(NOW - 3 * 60 * MIN), rows_total: 9_860 },
     last_run_ms: String(NOW - 3 * 60 * MIN),
     last_rows: 0,
-    last_error: "上游 504：adt-svr 分页接口超时（连续 3 次）",
+    last_error: "上游超时：人员档案服务分页查询连续 3 次超时",
     creater_id: "100237",
     create_ms: String(NOW - 12 * 24 * 60 * MIN),
     updater_id: "100237",
@@ -491,7 +491,7 @@ let SOURCES: SyncSource[] = [
 const FAILURE_CODES = [
   { code: "business_error", stage: "verdict", status: 200, detail: '{"result":-1,"msg":"区域编码不存在"}' },
   { code: "EMPTY_NAME", stage: "guard", status: null, detail: "围栏名称为空，无法下发" },
-  { code: "upstream_unavailable", stage: "verdict", status: 503, detail: "gatex 返回 503：dtw-rs-svr 全部实例不可用" },
+  { code: "upstream_unavailable", stage: "verdict", status: 503, detail: "网关不可用：人员定位服务全部实例均不可用" },
   { code: "unexpected_status", stage: "verdict", status: 418, detail: "响应未命中任何规则，按失败处理" },
   { code: "BAD_FLAG", stage: "mapping", status: null, detail: "to_bool_01: 2 不是 0/1" },
 ];
@@ -712,7 +712,7 @@ export const mockTasks = {
 /* ------------------------------ 数据源连接 ------------------------------ */
 
 /**
- * 演示模式的数据源，内存里只有脱敏后的实体 —— 与实时接口完全同形。
+ * 演示模式的数据源，内存里只有脱敏后的实体 —— 与实时数据完全同形。
  * `url` 明文从不落进 `DatasourceInfo`：写入时只拿它算一个占位 target，读不回来。
  */
 let DATASOURCES: DatasourceInfo[] = [
@@ -734,7 +734,7 @@ let DATASOURCES: DatasourceInfo[] = [
   {
     id: "1900000000000000102",
     code: "adm",
-    name: "人员主数据库",
+    name: "人员主数据源",
     engine: "postgres",
     target: "pgsql:5432/admrs",
     maxConnections: 8,
@@ -1045,7 +1045,7 @@ export const SAMPLE_RECORDS: Record<string, Array<{ label: string; record: unkno
       record: { ...REGION_SAMPLE, op: "u", before: { id: 8821 }, after: { ...REGION_SAMPLE.after, name: " 二号围栏 " } },
     },
     {
-      label: "删除（after 为 null）",
+      label: "删除（变更后内容为空）",
       record: { op: "d", ts_ms: NOW - 30_000, before: { id: 8821 }, after: null },
     },
     {
@@ -1071,7 +1071,7 @@ export const SAMPLE_RECORDS: Record<string, Array<{ label: string; record: unkno
       },
     },
     {
-      label: "删除绑定（after 为 null）",
+      label: "删除绑定（变更后内容为空）",
       record: BIND_SAMPLE,
     },
   ],

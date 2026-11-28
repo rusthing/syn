@@ -160,7 +160,7 @@ export function DatasourceEditorDrawer({
       title={isEdit ? `编辑 ${datasource?.code ?? ""}` : "新增数据源"}
       subtitle={
         isEdit
-          ? "连接串留空即不修改；服务端只返回脱敏后的目标"
+          ? "连接串留空表示不修改；系统不会回显已保存的完整连接串"
           : "连接串含账号密码，只在保存时提交，绝不会回显"
       }
       badge={
@@ -260,7 +260,7 @@ export function DatasourceEditorDrawer({
         <section className="space-y-3 border-t border-line/70 pt-4">
           <SectionTitle
             title="连接串"
-            hint="含账号密码，只在写入口收；读接口一律返回脱敏后的 host:port/db"
+            hint="包含账号和密码，只在保存时填写；保存后只会显示脱敏的地址与库名"
           />
           <Field label="数据库引擎" required error={err("engine")}>
             <div className="flex gap-2">

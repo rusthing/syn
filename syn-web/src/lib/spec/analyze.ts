@@ -617,7 +617,7 @@ export interface SwitchMatrixData {
 }
 
 export function matrixOfSwitch(rule: SwitchRule): SwitchMatrixData {
-  const column = (rule.scope ?? "body") === "status" ? "状态码" : rule.on || "（未填字段）";
+  const column = (rule.scope ?? "body") === "status" ? "状态码" : rule.on || "（未填写）";
   const taken: Array<{ value: unknown; no: number }> = [];
   const rows = (rule.cases ?? []).map((arm, i) => {
     const dup: string[] = [];

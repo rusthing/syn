@@ -241,7 +241,7 @@ export function TaskEditorDrawer({
         <Field
           label="名称"
           required
-          hint={task ? "任务的唯一可读标识；重名只能靠 ID 区分" : "任务的可读标识，列表、投递记录、日志都按它指代"}
+          hint={task ? "任务的唯一可读标识；重名只能靠编号区分" : "任务的可读标识，列表、投递记录、日志都按它指代"}
         >
           <Input value={name} className="h-9" onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -303,7 +303,7 @@ export function TaskEditorDrawer({
             <div className="space-y-3">
               <SectionIntro
                 title="映射"
-                body="记录 → 请求体，逐行取字段。没有分支：按来源分变体的逻辑应上移到匹配段拆成任务。"
+                body="把每条记录转换成请求内容，逐行取值。这里不支持分支：需要按来源走不同逻辑时，请在「匹配」阶段拆成多个任务。"
               />
               <p className="text-[11px] leading-snug text-muted">
                 来源为 null（含路径不存在）怎么发，由每行的
@@ -323,7 +323,7 @@ export function TaskEditorDrawer({
             <div className="space-y-3">
               <SectionIntro
                 title="动作（第 5 步）"
-                body="op → 一次 HTTP 调用。四种 op 各一个动作，路径相对投递段的 base —— 所以投递先配。db 直写没有这一段：op 由记录自带，写库形状看 on_conflict。"
+                body="按操作类型各配一次调用，路径接在「投递」里配置的基础地址后面，所以要先配投递。直写数据库不需要这一段：写库方式在「映射」里设置。"
               />
               <ActionEditor
                 actions={spec.actions ?? []}
@@ -353,7 +353,7 @@ export function TaskEditorDrawer({
             <div className="space-y-3">
               <SectionIntro
                 title="判定（第 6 步）"
-                body="投递的响应 → 结论。语句从上往下执行、首个命中即停；if 多分支、switch 按字段分流，分支体里还能再放语句。分类码会进死信，也是判断「能否改报文重投」的依据。"
+                body="用投递返回的结果判断成败。规则从上往下执行，命中第一条就停；可以按条件分支，也可以按字段取值分流，分支里还能继续写规则。分类结果会带入死信，也决定这条死信能不能改报文重投。"
               />
               {spec.target.kind === "db" && (
                 <div className="flex items-start gap-3 rounded-lg bg-warn-soft px-3 py-2 text-[11.5px] leading-relaxed text-warn">
@@ -417,7 +417,7 @@ export function TaskEditorDrawer({
                   </Field>
                   <div className="flex items-end pb-1 text-[11px] leading-relaxed text-muted">
                     {spec.target.kind === "db"
-                      ? "映射的 to 就是列名，值绑参数写进目标表；没有 HTTP 请求，判定段看 { affected: n }。"
+                      ? "映射里的目标是列名，值按参数写进目标表；这种模式不发请求，判定时看影响行数。"
                       : "服务名只作服务发现的键，host 由执行器按环境解析，不拼进 URL。"}
                   </div>
                 </div>
@@ -568,7 +568,7 @@ export function TaskEditorDrawer({
                     setJsonError(null);
                     toast.success("已应用到表单");
                   } catch (error) {
-                    setJsonError(error instanceof Error ? error.message : "JSON 解析失败");
+                    setJsonError(error instanceof Error ? error.message : "JSON 格式不正确");
                   }
                 }}
               >

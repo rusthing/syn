@@ -91,7 +91,7 @@ export function subscribeDataMode(listener: (mode: DataMode) => void): () => voi
 
 export function endpointLabel(): string {
   if (getDataMode() === "mock") return "内存演示数据";
-  return API_BASE || "未配置接口前缀";
+  return API_BASE || "还没有配置访问地址前缀";
 }
 
 const isMock = () => getDataMode() === "mock";
@@ -211,7 +211,7 @@ export const overview = {
 /** 真实投递。演示模式下不发任何请求，界面上按钮本来就是禁用的 */
 export async function deliver(topic: string, record: unknown): Promise<SyncReply> {
   if (isMock()) {
-    throw new Error("演示模式不发送真实请求；切到「实时接口」后再试");
+    throw new Error("演示模式下不会发送真实请求；切到「实时数据」后再试");
   }
   return syncRecord(topic, record);
 }
