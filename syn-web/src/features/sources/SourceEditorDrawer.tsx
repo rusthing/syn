@@ -143,7 +143,7 @@ export function SourceEditorDrawer({
       onClose={onClose}
       width={760}
       title={source ? `编辑 ${source.topic}` : "新增数据抽取"}
-      subtitle="配完点「立即拉取」先验一轮；保存不会推进游标"
+      subtitle="配完可点「立即拉取」先试一轮；保存不会推进进度"
       badge={
         <Badge tone={issues.length > 0 ? "danger" : "success"} dot>
           {issues.length > 0 ? `${issues.length} 处待修` : "校验通过"}
@@ -177,12 +177,12 @@ export function SourceEditorDrawer({
     >
       <div className="space-y-5">
         <section className="space-y-3">
-          <SectionTitle title="基本" hint="topic 是任务关联键，也是画布上数据抽取节点的标识" />
+          <SectionTitle title="基本" hint="主题是任务关联用的名字，也是画布上这个节点的标识" />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="名称" required error={err("name")}>
               <Input value={draft.name} placeholder="区域增量拉取" onChange={(e) => patch({ name: e.target.value })} />
             </Field>
-            <Field label="抽取方式" hint="数据库表可选全量快照或按游标增量；接口方式按页整体拉取，只用于首次同步">
+            <Field label="抽取方式" hint="数据库表可选全量快照或按游标增量；接口方式按页拉取，只用于首次同步">
               <Select
                 value={draft.kind}
                 onChange={(e) => switchKind(e.target.value as SourceSaveInput["kind"])}
@@ -191,7 +191,7 @@ export function SourceEditorDrawer({
                 <option value="http">http — 分页拉接口</option>
               </Select>
             </Field>
-            <Field label="虚拟 topic" required error={err("topic")} hint="任务按它精确关联；形如 source:dtw_region，须唯一">
+            <Field label="虚拟 topic" required error={err("topic")} hint="任务按它关联；形如 source:dtw_region，不能重复">
               <Input
                 value={draft.topic}
                 placeholder="source:dtw_region"
@@ -199,7 +199,7 @@ export function SourceEditorDrawer({
                 onChange={(e) => patch({ topic: e.target.value })}
               />
             </Field>
-            <Field label="调度间隔" required error={err("intervalDuration")} hint="jobx 按它触发，最小 1s">
+            <Field label="调度间隔" required error={err("intervalDuration")} hint="按这个间隔触发拉取，最小 1 秒">
               <Input
                 value={draft.intervalDuration}
                 placeholder="60s"
@@ -207,7 +207,7 @@ export function SourceEditorDrawer({
                 onChange={(e) => patch({ intervalDuration: e.target.value })}
               />
             </Field>
-            <Field label="单批行数" required error={err("batchSize")} hint="1 到 5000；也是快照分批的大小">
+            <Field label="单批行数" required error={err("batchSize")} hint="1 到 5000，也是快照分批的大小">
               <Input
                 type="number"
                 min={1}
@@ -282,7 +282,7 @@ export function SourceEditorDrawer({
 
           {isSql ? (
             <>
-              <Field label="SQL 来源" hint="自动生成按源表名拼；手写适合 join / 自定义过滤，输出仍受游标条件约束">
+              <Field label="SQL 来源" hint="自动生成按源表名拼；手写适合 join 或自定义过滤，结果仍按游标条件筛选">
                 <Select value={sqlMode} onChange={(e) => switchSqlMode(e.target.value as "auto" | "custom")}>
                   <option value="auto">自动生成 — 填源表名</option>
                   <option value="custom">手写 SQL — 单条 select / with</option>
@@ -303,7 +303,7 @@ export function SourceEditorDrawer({
                   label="手写 SQL"
                   required
                   error={err("spec.sql")}
-                  hint="输出必须含主游标字段与决胜字段；系统会把它当子查询，再套游标条件、排序与 LIMIT"
+                  hint="结果必须包含游标字段和决胜字段；系统会把它当子查询，再套游标条件、排序和条数限制"
                 >
                   <Textarea
                     rows={8}
@@ -348,7 +348,7 @@ export function SourceEditorDrawer({
                       label="决胜字段"
                       required
                       error={err("spec.tie_field")}
-                      hint="必须唯一：解决同一主游标值并发写入"
+                      hint="必须唯一，用于区分同一个游标值上的多条记录"
                     >
                       <Input
                         value={spec.tie_field ?? ""}
@@ -357,7 +357,7 @@ export function SourceEditorDrawer({
                         onChange={(e) => patchSpec({ tie_field: e.target.value })}
                       />
                     </Field>
-                    <Field label="决胜字段类型" error={err("spec.tie_type")} hint="uuid 不能做主游标，时间戳不能决胜">
+                    <Field label="决胜字段类型" error={err("spec.tie_type")} hint="uuid 不能做游标，时间戳不能用于决胜">
                       <Select
                         value={spec.tie_type ?? "bigint"}
                         onChange={(e) => patchSpec({ tie_type: e.target.value as SourceSpec["tie_type"] })}
@@ -380,7 +380,7 @@ export function SourceEditorDrawer({
               ) : (
                 <Field
                   label="拉取方式"
-                  hint="分批按单批行数循环翻页，一次调用内拉完；单次全表适合小表"
+                  hint="按单批行数循环翻页，一次调用内拉完；小表可以一次全取"
                 >
                   <Select
                     value={spec.snapshot_batched ? "batched" : "single"}
@@ -392,7 +392,7 @@ export function SourceEditorDrawer({
                 </Field>
               )}
 
-              <Field label="取数 SQL（预览）" hint="只读：实际执行的样子；手写的 SQL 会被包成子查询">
+              <Field label="取数 SQL（预览）" hint="只读，展示实际执行的样子；手写的 SQL 会被包成子查询">
                 <pre className="max-h-[190px] overflow-auto rounded-lg bg-sunken/70 p-3 font-mono text-[11.5px] leading-relaxed text-ink-soft">
                   {buildSourceSql(spec, draft.batchSize)}
                 </pre>
@@ -420,7 +420,7 @@ export function SourceEditorDrawer({
                 <Field
                   label="数据数组路径"
                   error={err("spec.data_path")}
-                  hint="响应里放行的位置，缺省 $（响应本身是数组）"
+                  hint="响应中数据所在的位置；留空表示响应本身就是数组"
                 >
                   <Input
                     value={spec.data_path ?? ""}
@@ -432,7 +432,7 @@ export function SourceEditorDrawer({
                 <Field
                   label="下一页游标路径"
                   error={err("spec.next_path")}
-                  hint="不填就按页码 1,2,3… 翻，空页即结束"
+                  hint="不填就按 1、2、3… 翻页，遇到空页结束"
                 >
                   <Input
                     value={spec.next_path ?? ""}
@@ -535,7 +535,7 @@ export function RemoveSourceDialog({
     <ConfirmDialog
       open={!!source}
       title={`删除数据抽取 ${source?.topic ?? ""}？`}
-      description="配置与游标会一起删掉（syn_cursor 级联）。已经投递到下游的数据不受影响；下次用同名重建会从零水位重跑。"
+      description="配置和进度会一起删除。已投递到下游的数据不受影响；用同名重建会从头开始。"
       confirmText="删除"
       loading={remove.isPending}
       onCancel={onClose}

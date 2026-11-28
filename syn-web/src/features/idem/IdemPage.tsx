@@ -36,7 +36,7 @@ export function IdemPage() {
     <>
       <PageHeader
         title="幂等台账"
-        subtitle="快照重放、5 秒重叠回读、人工重投都会送来同一份数据。键命中了就按已处理对待，不再写库、不再发下游。"
+        subtitle="快照重放、重叠回读、人工重投可能送来同一份数据；命中已有记录就按已处理对待，不再写库、不再发下游。"
       />
 
       <Panel>
@@ -79,7 +79,9 @@ export function IdemPage() {
           <TableShell minWidth={820}>
             <thead>
               <tr>
-                <Th className="w-[150px]">任务</Th>
+                <Th sticky className="w-[150px]">
+                  任务
+                </Th>
                 <Th>幂等键</Th>
                 <Th align="center" className="w-[92px]">
                   命中次数
@@ -97,7 +99,7 @@ export function IdemPage() {
               {list.length === 0 && <EmptyRow colSpan={6}>还没有幂等记录。台账在第一次成功投递后开始积累。</EmptyRow>}
               {list.map((record) => (
                 <tr key={record.id} className="hover:bg-sunken/50">
-                  <Td mono className="text-[11px]">
+                  <Td sticky mono className="text-[11px]">
                     {record.task_name}
                   </Td>
                   <Td mono className="max-w-[380px] truncate text-[11px] text-ink-soft">

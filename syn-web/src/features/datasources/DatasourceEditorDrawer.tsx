@@ -220,9 +220,9 @@ export function DatasourceEditorDrawer({
     >
       <div className="space-y-5">
         <section className="space-y-3">
-          <SectionTitle title="基本" hint="编码建好后不建议改：数据抽取与任务的 db 目标都按它指代连接" />
+          <SectionTitle title="基本" hint="编码建好后不建议改，数据抽取和任务都按它引用这个连接" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="编码" required error={err("code")} hint="小写字母 / 数字 / 下划线">
+            <Field label="编码" required error={err("code")} hint="小写字母、数字或下划线">
               <Input
                 value={draft.code}
                 disabled={isEdit}
@@ -260,7 +260,7 @@ export function DatasourceEditorDrawer({
         <section className="space-y-3 border-t border-line/70 pt-4">
           <SectionTitle
             title="连接串"
-            hint="包含账号和密码，只在保存时填写；保存后只会显示脱敏的地址与库名"
+            hint="包含账号和密码，只在保存时填写；保存后只显示脱敏的地址和库名"
           />
           <Field label="数据库引擎" required error={err("engine")}>
             <div className="flex gap-2">

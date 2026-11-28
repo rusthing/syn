@@ -338,7 +338,7 @@ function StageDetail({ spec, stage }: { spec: TaskSpec; stage: TaskStage }) {
           </Section>
           <Section
             title="静态检查"
-            hint="只报能算准的：推不出来的组合标成「无法判定」，不猜"
+            hint="只显示能算准的结果，推不出来的标为「无法判定」"
           >
             {analysis.findings.length === 0 ? (
               <EmptyLine text="没有发现问题。" />
@@ -675,7 +675,7 @@ export function TopologyInspector({ node, stage, onSelectStage, onClose, test, s
                     </Row>
                   </Section>
 
-                  <Section title="流水线六段" hint="点一段在本栏看详情；要改配置用卡片上的「编辑」">
+                  <Section title="流水线六段" hint="点某一段可查看详情；要改配置请用卡片上的「编辑」">
                     <div className="py-1.5">
                       {(node.segments ?? []).map((segment: TaskSegment) => (
                         <button

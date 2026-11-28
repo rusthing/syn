@@ -61,7 +61,7 @@ export function SourcesPage() {
     <>
       <PageHeader
         title="数据抽取"
-        subtitle="没有 CDC 的表靠自拉：全量快照或复合游标增量，写进各自的虚拟 topic，五段完全不知道数据是推来的还是拉来的。"
+        subtitle="没有变更捕获的表可以定时自拉：全量快照或按游标增量，写入对应的主题，后续处理与推送来的数据一致。"
         actions={
           <Button
             variant="primary"
@@ -137,7 +137,7 @@ export function SourcesPage() {
             <Panel className="xl:col-span-2">
               <PanelState
                 title="还没有数据抽取"
-                description="CDC 覆盖不到的表才需要自拉；能走 sink 的表不要重复配。"
+                description="变更捕获覆盖不到的表才需要自拉；已经能走投递的表不要重复配置。"
                 action={
                   <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setEditor({ open: true, source: null })}>
                     新增抽取

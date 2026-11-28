@@ -107,7 +107,7 @@ export function GuardEditor({
             </div>
 
             <div className="grid grid-cols-[92px_minmax(0,1fr)] gap-2">
-              <Field label="结论" hint="fatal 进死信，skip 当噪音">
+              <Field label="结论" hint="fatal：进死信；skip：当噪音忽略">
                 <Select
                   value={guard.on_fail.verdict}
                   className="h-8 text-[11.5px]"
@@ -129,7 +129,7 @@ export function GuardEditor({
               </Field>
             </div>
 
-            <Field label="说明" hint="会进入死信的 detail，排障时第一眼看到的就是它">
+            <Field label="说明" hint="会写进死信的说明里，排障时最先看到">
               <Input
                 value={guard.on_fail.message ?? ""}
                 placeholder="围栏名称为空，无法下发"

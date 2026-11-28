@@ -61,7 +61,7 @@ export function TasksPage() {
     <>
       <PageHeader
         title="同步任务"
-        subtitle="一个主题下可以有多个任务：按排序值依次匹配，命中即停；关掉「独占」就继续往下走。"
+        subtitle="一个主题下可以有多个任务，按排序值依次匹配，命中即停；关掉「独占」会继续往下匹配。"
         actions={
           <>
             <Button
@@ -188,10 +188,10 @@ export function TasksPage() {
                   失败率
                 </Th>
                 <Th className="w-[86px]">最近命中</Th>
-                <Th align="center" className="w-[64px]">
+                <Th align="center" stickyRight stickyRightOffset={132} className="w-[76px]">
                   启用
                 </Th>
-                <Th align="right" className="w-[110px]">
+                <Th align="right" stickyRight className="w-[132px]">
                   操作
                 </Th>
               </tr>
@@ -258,10 +258,12 @@ export function TasksPage() {
                         {task.stats.last_hit_ms ? formatRelative(task.stats.last_hit_ms) : "—"}
                       </span>
                     </Td>
-                    <Td align="center">
+                    <Td align="center" stickyRight stickyRightOffset={132}>
                       <Switch
                         checked={task.enabled}
                         size="sm"
+                        onText="启用"
+                        offText="停用"
                         label={`${task.enabled ? "停用" : "启用"} ${task.name}`}
                         busy={toggle.isPending}
                         onChange={(next) =>
@@ -279,7 +281,7 @@ export function TasksPage() {
                         }
                       />
                     </Td>
-                    <Td align="right">
+                    <Td align="right" stickyRight className="w-[132px]">
                       <div className="flex items-center justify-end gap-0.5">
                         <IconButton
                           label="试跑这条任务"

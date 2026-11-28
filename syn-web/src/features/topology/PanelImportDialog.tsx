@@ -193,7 +193,7 @@ export function PanelImportDialog({
                   <div className="mt-2 max-w-xl">
                     <Field
                       label="连接串（新增必填）"
-                      hint="含账号密码，只写入当前环境；不会回显"
+                      hint="含账号密码，只写入当前环境，不会回显"
                       required
                     >
                       <Input

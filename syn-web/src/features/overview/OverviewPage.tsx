@@ -44,7 +44,7 @@ export function OverviewPage() {
     <>
       <PageHeader
         title="同步总览"
-        subtitle="一条记录进来到确定结论的全景：取数 → 五段 → 投递。数字默认看最近 24 小时。"
+        subtitle="一条记录从进入系统到得出结论的全过程：取数 → 处理 → 投递。默认看最近 24 小时。"
         actions={
           <div className="flex items-center gap-1">
             {WINDOWS.map((item) => (
@@ -125,7 +125,7 @@ export function OverviewPage() {
             <Panel>
               <PanelHeader
                 title="吞吐"
-                subtitle="按小时聚合；绿色成功、红色失败、橙色重试"
+                subtitle="按小时统计；绿色成功、红色失败、橙色重试"
                 icon={<Activity className="size-3.5" />}
                 actions={<Badge tone="muted">{window}</Badge>}
               />
@@ -137,11 +137,11 @@ export function OverviewPage() {
             <Panel>
               <PanelHeader
                 title="失败分类"
-                subtitle="按分类码聚：改配置比改数据快，先看它们能不能归并"
+                subtitle="按失败原因分类汇总，先看能不能归并"
                 icon={<TriangleAlert className="size-3.5" />}
               />
               {data.top_failures.length === 0 ? (
-                <PanelState compact icon={<CircleCheck className="size-4" />} title="没有失败" description="这个窗口内所有记录都拿到了确定结论。" />
+                <PanelState compact icon={<CircleCheck className="size-4" />} title="没有失败" description="这个时间段内所有记录都有了结论。" />
               ) : (
                 <ul className="divide-y divide-line/70">
                   {data.top_failures.map((item) => (

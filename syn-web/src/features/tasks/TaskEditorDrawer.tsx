@@ -248,7 +248,7 @@ export function TaskEditorDrawer({
         <Field
           label="topic"
           required
-          hint="sink 的 topics 里配的名字；自拉数据用 source:{code}"
+          hint="与投递目标里配置的主题名一致；自拉数据用 source:{编码}"
           error={byPath.get("topic")?.[0]?.message}
         >
           <Input
@@ -258,7 +258,7 @@ export function TaskEditorDrawer({
             onChange={(e) => patch({ topic: e.target.value })}
           />
         </Field>
-        <Field label="排序值" hint="同一主题内升序，小的先命中；默认排到末尾 +10">
+        <Field label="排序值" hint="同一主题内按小到大排序，命中一个就停；默认排到末尾（+10）">
           <Input
             type="number"
             value={spec.sort_order}
@@ -400,12 +400,12 @@ export function TaskEditorDrawer({
             <div className="space-y-3">
               <SectionIntro
                 title="投递（第 4 步）"
-                body="先定往哪儿投，再定动作的形状（第 5 步）。出口一换，后面的段跟着变：http 要四态动作、判下游真实响应；db 直写没有动作段、判定只看写进去的行数。候选清单只是辅助输入：服务可能还没注册、数据源也可能先配好，所以两处都保留手输。"
+                body="先定往哪儿投，再定怎么判断成功。选 HTTP 要配动作和判定条件；直接写数据库则按写进的行数判断。服务和数据源都可以手动填写。"
               />
 
               <div className="space-y-3 rounded-lg border border-line bg-sunken/30 p-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="投递方式" hint="前四段完全共用，只是出口配置不同">
+                  <Field label="投递方式" hint="前四段配置相同，只是最后的出口不同">
                     <Select
                       className="w-full font-mono text-[12.5px]"
                       value={spec.target.kind ?? "http"}
@@ -428,7 +428,7 @@ export function TaskEditorDrawer({
                       <Field
                         label="数据源"
                         required
-                        hint="从数据源清单里选，或手输 code；连接串在数据源页维护"
+                        hint="从数据源清单里选，也可直接填编码；连接信息在数据源页维护"
                         error={byPath.get("target.datasource")?.[0]?.message}
                       >
                         <SuggestInput
@@ -444,7 +444,7 @@ export function TaskEditorDrawer({
                       <Field
                         label="目标表"
                         required
-                        hint="table 或 schema.table，字母（大小写）/数字/下划线；按目标库里的真实名字填"
+                        hint="表名写库里的真实名字（区分大小写），可用 schema.table"
                         error={byPath.get("target.table")?.[0]?.message}
                       >
                         <Input
@@ -459,7 +459,7 @@ export function TaskEditorDrawer({
                       <Field
                         label="冲突键"
                         required
-                        hint="逗号分隔；c/r/u 走 on conflict，d 按它删除"
+                        hint="逗号分隔；c/r/u 冲突时更新，d 按它删除"
                         error={byPath.get("target.key")?.[0]?.message}
                       >
                         <Input
@@ -480,7 +480,7 @@ export function TaskEditorDrawer({
                           }
                         />
                       </Field>
-                      <Field label="冲突处理" hint="update = upsert；nothing = 保留已有行">
+                      <Field label="冲突处理" hint="update：有则更新、无则插入；nothing：保留已有行">
                         <Select
                           className="w-full font-mono text-[12.5px]"
                           value={spec.target.on_conflict ?? "update"}
@@ -505,7 +505,7 @@ export function TaskEditorDrawer({
                     <Field
                       label="目标服务"
                       required
-                      hint="可从注册中心已登记的服务里选，也可直接手输服务名"
+                      hint="可从已登记的服务里选，也可直接填服务名"
                       error={byPath.get("target.service")?.[0]?.message}
                     >
                       <SuggestInput

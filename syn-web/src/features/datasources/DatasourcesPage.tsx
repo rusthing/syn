@@ -39,7 +39,7 @@ export function DatasourcesPage() {
     <>
       <PageHeader
         title="数据源"
-        subtitle="已配置的 DB 连接。连接串（含账号密码）只在保存时提交，列表里只显示脱敏后的目标；数据抽取与投递的 db 目标都按 code 引用这里。"
+        subtitle="已配置的数据库连接。连接串只在保存时提交，列表只显示脱敏后的目标。"
         actions={
           <Button
             variant="primary"
@@ -96,18 +96,20 @@ export function DatasourcesPage() {
           <TableShell minWidth={1040}>
             <thead>
               <tr>
+                <Th sticky className="w-[150px]">
+                  名称
+                </Th>
                 <Th className="w-[140px]">编码 code</Th>
-                <Th className="w-[150px]">名称</Th>
                 <Th className="w-[200px]">目标（脱敏）</Th>
                 <Th align="right" className="w-[104px]">
                   连接池上限
                 </Th>
-                <Th align="center" className="w-[70px]">
-                  启用
-                </Th>
                 <Th className="w-[180px]">备注</Th>
                 <Th className="w-[110px]">更新时间</Th>
-                <Th align="right" className="w-[96px]">
+                <Th align="center" stickyRight stickyRightOffset={96} className="w-[76px]">
+                  启用
+                </Th>
+                <Th align="right" stickyRight className="w-[96px]">
                   操作
                 </Th>
               </tr>
@@ -124,16 +126,16 @@ export function DatasourcesPage() {
                     !d.enabled && "opacity-60",
                   )}
                 >
-                  <Td mono className="text-[11px]">
-                    {d.code}
-                  </Td>
-                  <Td>
+                  <Td sticky>
                     <span className="flex items-center gap-1.5">
                       <span className="truncate text-[12.5px] font-medium text-ink">{d.name}</span>
                       <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
                         v{d.version}
                       </span>
                     </span>
+                  </Td>
+                  <Td mono className="text-[11px]">
+                    {d.code}
                   </Td>
                   <Td mono className="text-[11px]">
                     <span className="flex items-center gap-1.5">
@@ -146,10 +148,20 @@ export function DatasourcesPage() {
                   <Td align="right" mono>
                     {d.maxConnections}
                   </Td>
-                  <Td align="center">
+                  <Td className="max-w-[180px] truncate text-[11.5px]">
+                    {d.remark ?? <span className="text-muted">—</span>}
+                  </Td>
+                  <Td>
+                    <span className="text-[11.5px] text-muted">
+                      {d.update_ms ? formatRelative(d.update_ms) : "—"}
+                    </span>
+                  </Td>
+                  <Td align="center" stickyRight stickyRightOffset={96}>
                     <Switch
                       checked={d.enabled}
                       size="sm"
+                      onText="启用"
+                      offText="停用"
                       label={`${d.enabled ? "停用" : "启用"} ${d.name}`}
                       disabled={setEnabled.isPending}
                       onChange={(next) =>
@@ -167,15 +179,7 @@ export function DatasourcesPage() {
                       }
                     />
                   </Td>
-                  <Td className="max-w-[180px] truncate text-[11.5px]">
-                    {d.remark ?? <span className="text-muted">—</span>}
-                  </Td>
-                  <Td>
-                    <span className="text-[11.5px] text-muted">
-                      {d.update_ms ? formatRelative(d.update_ms) : "—"}
-                    </span>
-                  </Td>
-                  <Td align="right">
+                  <Td align="right" stickyRight className="w-[96px]">
                     <div className="flex items-center justify-end gap-0.5">
                       <IconButton label="编辑数据源" onClick={() => setEditor({ open: true, datasource: d })}>
                         <Pencil className="size-3.5" />
@@ -208,7 +212,7 @@ export function DatasourcesPage() {
       <ConfirmDialog
         open={removing !== null}
         title={`删除数据源 ${removing?.code ?? ""}？`}
-        description="连接配置会一起删掉。引用了它的数据抽取 / 任务不会自动改，按 code 找不到连接会报错；只是想暂停就关掉「启用」。"
+        description="会连同连接配置一起删除。引用它的数据抽取和任务需要另行修改；只想暂停请关掉「启用」。"
         confirmText="删除"
         loading={remove.isPending}
         onCancel={() => setRemoving(null)}

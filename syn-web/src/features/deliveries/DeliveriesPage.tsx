@@ -53,7 +53,7 @@ export function DeliveriesPage() {
     <>
       <PageHeader
         title="投递记录"
-        subtitle="成功和跳过来自去重记录（下游带唯一标识时才能判断），失败和重试来自投递明细（系统自动拉取的链路也会记录）。结论对应状态码：成功和跳过返回 200，失败返回 400，重试返回 503；下游只看状态码决定收下还是进死信。"
+        subtitle="成功和跳过按去重记录判断，失败和重试看投递明细。成功和跳过返回 200，失败返回 400，重试返回 503，下游据此决定收下还是进死信。"
       />
 
       <Panel>
@@ -129,8 +129,10 @@ export function DeliveriesPage() {
           <TableShell minWidth={960}>
             <thead>
               <tr>
+                <Th sticky className="w-[132px]">
+                  任务
+                </Th>
                 <Th className="w-[108px]">时间</Th>
-                <Th className="w-[132px]">任务</Th>
                 <Th align="center" className="w-[46px]">
                   op
                 </Th>
@@ -151,11 +153,11 @@ export function DeliveriesPage() {
               {(data?.list ?? []).length === 0 && <EmptyRow colSpan={10}>没有符合条件的投递记录。</EmptyRow>}
               {(data?.list ?? []).map((d) => (
                 <tr key={`${d.source}-${d.id}`} className="hover:bg-sunken/50">
+                  <Td sticky mono className="text-[11px]">
+                    {d.task_name || "—"}
+                  </Td>
                   <Td mono className="whitespace-nowrap text-[11px] text-muted">
                     {formatCompact(d.create_ms)}
-                  </Td>
-                  <Td mono className="text-[11px]">
-                    {d.task_name || "—"}
                   </Td>
                   <Td align="center" mono className="text-[11px] uppercase text-muted">
                     {d.op ?? "—"}

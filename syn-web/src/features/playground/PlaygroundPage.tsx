@@ -127,7 +127,7 @@ export function PlaygroundPage() {
     <>
       <PageHeader
         title="试跑"
-        subtitle="把一条记录丢进五段，看它会命中谁、映射成什么、发到哪个地址。左侧是预演（不碰下游），右侧可切到真实投递。"
+        subtitle="把一条记录走一遍处理流程，看它会命中哪个任务、映射成什么、发到哪里。左侧是本地预演，不会碰下游。"
         actions={
           <>
             <Select
@@ -169,7 +169,7 @@ export function PlaygroundPage() {
           <Panel>
             <PanelHeader
               title="记录报文"
-              subtitle="下游收到的那条 JSON：操作类型与变更前后内容"
+              subtitle="下游收到的报文：操作类型与变更前后内容"
               actions={
                 <Badge tone="muted" mono>
                   {recordText.length} B
@@ -233,7 +233,7 @@ export function PlaygroundPage() {
 
           {result && (
             <Panel>
-              <PanelHeader title="谁会接走" subtitle="按排序值升序，命中即停；独占=否则继续" />
+              <PanelHeader title="谁会接走" subtitle="按排序值从小到大匹配，命中即停；独占表示不再往下匹配" />
               <ol className="divide-y divide-line/70">
                 {topicTasks
                   .slice()
@@ -301,7 +301,7 @@ export function PlaygroundPage() {
               <PanelState
                 icon={<FlaskConical className="size-4" />}
                 title="还没有跑过"
-                description="选一条样例报文，点右上角「本地预演」。预演在浏览器里执行与 syn-core 同构的五段逻辑，不发请求。"
+                description="选一条样例报文，点右上角「本地预演」。预演在浏览器里执行，不会发出请求。"
                 action={
                   <Button size="sm" variant="secondary" icon={<Sparkles className="size-3.5" />} onClick={run}>
                     跑一次
