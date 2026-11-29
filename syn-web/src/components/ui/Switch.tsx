@@ -16,12 +16,34 @@ export interface SwitchProps {
   busy?: boolean;
   label?: string;
   size?: "sm" | "md";
+  /** 可选：把文字写进开关轨道内部（表格里的「启用/停用」），不放在开关后面 */
+  onText?: string;
+  offText?: string;
 }
 
-export function Switch({ checked, onChange, disabled, busy, label, size = "md" }: SwitchProps) {
-  const track = size === "sm" ? "h-[18px] w-[32px]" : "h-5 w-9";
+export function Switch({
+  checked,
+  onChange,
+  disabled,
+  busy,
+  label,
+  size = "md",
+  onText,
+  offText,
+}: SwitchProps) {
+  const hasText = onText !== undefined || offText !== undefined;
+  const track = hasText
+    ? size === "sm"
+      ? "h-[18px] min-w-[52px]"
+      : "h-5 min-w-[60px]"
+    : size === "sm"
+      ? "h-[18px] w-[32px]"
+      : "h-5 w-9";
   const knob = size === "sm" ? "size-3.5" : "size-4";
   const shift = size === "sm" ? "translate-x-[14px]" : "translate-x-4";
+  // 轨道加宽后滑块要移到另一侧，给中间的文字让位
+  const shiftWithText = size === "sm" ? "translate-x-[34px]" : "translate-x-[40px]";
+  const text = checked ? onText : offText;
 
   return (
     <button
@@ -35,6 +57,7 @@ export function Switch({ checked, onChange, disabled, busy, label, size = "md" }
       className={cn(
         // after 伪元素把可点区域扩到约 44px，视觉尺寸不变
         "relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-2 after:content-['']",
+        hasText && "justify-center",
         track,
         checked
           ? "border-accent-strong/30 bg-accent"
@@ -43,13 +66,34 @@ export function Switch({ checked, onChange, disabled, busy, label, size = "md" }
         disabled && "cursor-not-allowed opacity-50",
       )}
     >
-      <span
-        className={cn(
-          "ml-[2px] rounded-full bg-white shadow-[0_1px_2px_rgb(25_27_22/0.25)] transition-transform duration-200",
-          knob,
-          checked ? shift : "translate-x-0",
-        )}
-      />
+      {hasText ? (
+        <>
+          <span
+            aria-hidden
+            className={cn(
+              "relative z-[1] text-center text-[10px] leading-none",
+              checked ? "text-white" : "text-ink-soft",
+            )}
+          >
+            {text}
+          </span>
+          <span
+            className={cn(
+              "absolute left-[2px] top-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_2px_rgb(25_27_22/0.25)] transition-transform duration-200",
+              knob,
+              checked ? shiftWithText : "translate-x-0",
+            )}
+          />
+        </>
+      ) : (
+        <span
+          className={cn(
+            "ml-[2px] rounded-full bg-white shadow-[0_1px_2px_rgb(25_27_22/0.25)] transition-transform duration-200",
+            knob,
+            checked ? shift : "translate-x-0",
+          )}
+        />
+      )}
     </button>
   );
 }

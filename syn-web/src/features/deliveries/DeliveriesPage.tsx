@@ -146,7 +146,9 @@ export function DeliveriesPage() {
                 <Th align="right" className="w-[76px]">
                   耗时
                 </Th>
-                <Th>详情</Th>
+                <Th stickyRight className="w-[120px]">
+                  详情
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -180,7 +182,7 @@ export function DeliveriesPage() {
                   <Td align="right" mono className="text-[11px] text-muted">
                     {formatDuration(d.latency_ms)}
                   </Td>
-                  <Td className="max-w-[260px]">
+                  <Td stickyRight className="max-w-[120px]">
                     <button
                       type="button"
                       className="block max-w-full truncate text-left text-[11px] text-muted hover:text-ink"

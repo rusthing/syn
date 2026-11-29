@@ -163,7 +163,7 @@ export function DatasourcesPage() {
                       onText="启用"
                       offText="停用"
                       label={`${d.enabled ? "停用" : "启用"} ${d.name}`}
-                      disabled={setEnabled.isPending}
+                      busy={setEnabled.isPending && setEnabled.variables?.id === d.id}
                       onChange={(next) =>
                         setEnabled.mutate(
                           { id: d.id, enabled: next },

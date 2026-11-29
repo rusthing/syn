@@ -31,11 +31,16 @@ export function Th({
   className,
   align = "left",
   sticky,
+  stickyRight,
+  stickyRightOffset,
 }: {
   children?: ReactNode;
   className?: string;
   align?: "left" | "right" | "center";
   sticky?: boolean;
+  stickyRight?: boolean;
+  /** 右侧固定列的偏移（px）：开关列用它让开最右侧的操作列 */
+  stickyRightOffset?: number;
 }) {
   return (
     <th
@@ -46,8 +51,10 @@ export function Th({
         align === "center" && "text-center",
         align === "left" && "text-left",
         sticky && "col-sticky",
+        stickyRightOffset !== undefined ? "col-sticky-right-offset" : stickyRight && "col-sticky-right",
         className,
       )}
+      style={stickyRightOffset !== undefined ? { right: stickyRightOffset } : undefined}
     >
       {children}
     </th>
@@ -60,12 +67,17 @@ export function Td({
   align = "left",
   mono,
   sticky,
+  stickyRight,
+  stickyRightOffset,
 }: {
   children?: ReactNode;
   className?: string;
   align?: "left" | "right" | "center";
   mono?: boolean;
   sticky?: boolean;
+  stickyRight?: boolean;
+  /** 右侧固定列的偏移（px）：开关列用它让开最右侧的操作列 */
+  stickyRightOffset?: number;
 }) {
   return (
     <td
@@ -75,8 +87,10 @@ export function Td({
         align === "center" && "text-center",
         mono && "font-mono tnum text-[11.5px]",
         sticky && "col-sticky",
+        stickyRightOffset !== undefined ? "col-sticky-right-offset" : stickyRight && "col-sticky-right",
         className,
       )}
+      style={stickyRightOffset !== undefined ? { right: stickyRightOffset } : undefined}
     >
       {children}
     </td>

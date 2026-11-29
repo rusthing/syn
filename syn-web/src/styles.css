@@ -233,6 +233,33 @@
     background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
   }
 
+  /* 右侧固定列：操作列贴右边，开关列靠内联 right 偏移到操作列左侧。 */
+  .col-sticky-right {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: -1px 0 0 var(--color-line);
+  }
+
+  .col-sticky-right-offset {
+    position: sticky;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: -1px 0 0 var(--color-line);
+  }
+
+  thead .col-sticky-right,
+  thead .col-sticky-right-offset {
+    z-index: 2;
+    background: color-mix(in srgb, var(--color-sunken) 60%, var(--color-surface));
+  }
+
+  tr:hover > .col-sticky-right,
+  tr:hover > .col-sticky-right-offset {
+    background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
+  }
+
   .live-dot::after {
     content: "";
     position: absolute;
