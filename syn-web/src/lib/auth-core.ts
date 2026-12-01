@@ -1,5 +1,5 @@
 /*!
- * rusthing-auth-core v1.1.0
+ * rusthing-auth-core v1.2.0
  *
  * 七端共用的无 UI 认证内核。各仓库按原样复制本文件与 `sm3.ts`，不要各自改逻辑；
  * 升级时整体替换，并同步修改上面的版本号。
@@ -11,6 +11,8 @@
  *    `disabled` 只在开发环境使用，请求固定带 `X-User-Id: 0`（系统账号），不带令牌。
  * 2. 七端使用同一个 localStorage key，同一浏览器下登录态可以互相复用。
  * 3. 登录/登出/过期广播的行为集中在这里，各端只负责登录页外观与路由承接。
+ * 4. v1.2.0 起 Web 端认证走 adm 下发的 HttpOnly Cookie，本地不再存令牌；
+ *    Unity / 移动 App 不走本模块，仍用登录 JSON 里的 token 发 Bearer。
  */
 
 import { sm3 } from "./sm3";
@@ -113,7 +115,7 @@ export function isExpired(session: AuthSession | null): boolean {
 export function readSession(): AuthSession | null {
   if (!AUTH_REQUIRED) return DEV_SESSION;
   const session = readJson<AuthSession>(SESSION_KEY);
-  if (!session?.token) return null;
+  if (!session?.userId) return null;
   if (isExpired(session)) {
     clearSession();
     notifySessionExpired();
@@ -154,52 +156,21 @@ export function handleUnauthorized(): void {
  * 免登录模式（仅 dev）仍固定带 `X-User-Id: 0`，方便不启网关时本地测试。
  */
 export function authHeaders(): Record<string, string> {
+  // Web 端由 adm 登录写入 HttpOnly Cookie，浏览器按同源策略自动带上；
+  // 前端不再经手令牌，XSS 读不到它。Unity / 移动 App 不走本模块，直接发 Bearer。
   if (!AUTH_REQUIRED) {
     return { "X-User-Id": DEV_USER_ID };
   }
-  const session = readSession();
-  if (!session?.token) return {};
-  return { Authorization: `Bearer ${session.token}` };
+  return {};
 }
 
-/** query 里承载令牌的参数名，与 gatex `[auth].allow-query-token` 的约定一致 */
-export const TOKEN_QUERY_PARAM = "access_token";
-
 /**
- * 给「带不了 Authorization 的 URL」带上令牌。
- *
- * `<img src>`、`<a download>`、WebSocket 握手、EventSource 都没有请求头可加，
- * 只能把令牌放 query 里。网关要开 `[auth].allow-query-token` 才认，并且会在
- * 转发上游之前把它从 query 摘掉；没开时带上也无害（按缺令牌 401 处理），
- * 所以调用方不必知道开关状态。
- *
- * 跨源地址原样返回：令牌只给同源网关，不能送给第三方。
+ * 非 fetch 通道的 URL 保持不变：HttpOnly Cookie 会被 <img> / <a download> /
+ * WebSocket / EventSource 自动带上，不需要再往 query 里塞令牌。
+ * 保留这个导出只是为了各端调用点不用改；跨源 URL 也原样返回，不外送任何凭据。
  */
 export function authUrl(url: string): string {
-  if (typeof window === "undefined") return url;
-  const session = readSession();
-  if (!session?.token) return url;
-  let parsed: URL;
-  try {
-    parsed = new URL(url, window.location.href);
-  } catch {
-    return url;
-  }
-  if (!isSameGateway(parsed)) return url;
-  parsed.searchParams.set(TOKEN_QUERY_PARAM, session.token);
-  return parsed.toString();
-}
-
-/**
- * 是不是发往同一个网关。
- *
- * 只比 host，并且只认 http(s) / ws(s) 四种协议：页面是 https 时 WebSocket 用
- * `wss://`，两者协议名不同但不是跨域；反过来别的域名、别的协议（ftp、file）
- * 一定不能拿到令牌。
- */
-function isSameGateway(url: URL): boolean {
-  const allowed = ["http:", "https:", "ws:", "wss:"];
-  return allowed.includes(url.protocol) && url.host === window.location.host;
+  return url;
 }
 
 /** 订阅会话失效（HTTP 401 或本地过期）；返回取消订阅函数 */
@@ -335,7 +306,9 @@ export async function loginWithPassword(account: string, password: string): Prom
   }
 
   const session: AuthSession = {
-    token: payload.extra.token,
+    // 令牌只留在 HttpOnly Cookie 里；Web 端不落 localStorage。
+    // JSON 里的 token 仍由 Unity / 移动 App 自己取用。
+    token: "",
     tokenType: payload.extra.tokenType,
     expireMs: String(payload.extra.expireMs),
     userId: String(payload.extra.userId),
@@ -354,14 +327,12 @@ export async function logoutRemote(): Promise<void> {
     clearSession();
     return;
   }
-  const session = readJson<AuthSession>(SESSION_KEY);
   try {
-    if (session?.token) {
-      await fetch(`${AUTH_BASE}/auth/logout`, {
+    // Cookie 通道下前端没有令牌可判，始终请求服务端清会话 / 清 Cookie。
+    await fetch(`${AUTH_BASE}/auth/logout`, {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json" },
       });
-    }
   } catch {
     /* 网络或服务端异常不阻塞本地登出 */
   } finally {
