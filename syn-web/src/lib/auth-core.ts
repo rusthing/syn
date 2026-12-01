@@ -158,7 +158,7 @@ export function handleUnauthorized(): void {
 }
 
 /**
- * 请求头：登录后只带 Bearer；网关验签后自己注入 `X-User-Id` / `X-Session-Id`。
+ * 请求头：登录后只带 Bearer；网关验签后自己注入 `X-User-Id`。
  *
  * 前端**不能**自带身份头——网关会无条件剥离并重写，带了也没用；而绕过网关
  * 直连服务时身份头必须由调用方显式提供，不能靠浏览器猜。
