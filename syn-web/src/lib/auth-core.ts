@@ -37,6 +37,15 @@ export const SESSION_EXPIRED_EVENT = "rusthing:session-expired";
 /** 开发免登录模式下的固定系统账号 */
 export const DEV_USER_ID = "0";
 
+/**
+ * 认证接口一律带上 Cookie。
+ *
+ * 同源时浏览器默认就会带；把 `VITE_AUTH_BASE` 配成绝对地址（跨源连远端）时
+ * 必须显式 `include`，否则登录响应里的 Set-Cookie 存不下、后续请求也不带它，
+ * 表现为「登录成功但每个接口 401」。跨源场景还需要服务端允许凭据（CORS）。
+ */
+const CREDENTIALS: RequestCredentials = "include";
+
 /** 认证接口前缀；由各端 `.env.*` 的 `VITE_AUTH_BASE` 指定 */
 export const AUTH_BASE = String(import.meta.env.VITE_AUTH_BASE ?? "")
   .trim()
@@ -195,6 +204,7 @@ export async function fetchMe<T>(): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${AUTH_BASE}/auth/me`, {
+      credentials: CREDENTIALS,
       method: "GET",
       headers: { Accept: "application/json", ...authHeaders() },
     });
@@ -282,6 +292,7 @@ export async function loginWithPassword(account: string, password: string): Prom
   let response: Response;
   try {
     response = await fetch(`${AUTH_BASE}/auth/login`, {
+      credentials: CREDENTIALS,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ account: account.trim(), loginPswd: sm3(password) }),
@@ -330,9 +341,10 @@ export async function logoutRemote(): Promise<void> {
   try {
     // Cookie 通道下前端没有令牌可判，始终请求服务端清会话 / 清 Cookie。
     await fetch(`${AUTH_BASE}/auth/logout`, {
-        method: "POST",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
-      });
+      method: "POST",
+      credentials: CREDENTIALS,
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+    });
   } catch {
     /* 网络或服务端异常不阻塞本地登出 */
   } finally {
