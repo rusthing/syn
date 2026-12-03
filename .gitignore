@@ -7,7 +7,6 @@ storage
 *.pjb
 *.pdb
 
-Cargo.lock
 .DS_Store
 
 # 前端：依赖与产物都不入库
