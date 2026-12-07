@@ -19,6 +19,8 @@ export const TRANSFORMS = [
   "upper",
   "lower",
   "map_enum",
+  "to_str",
+  "wkt_point",
   "now_ms",
   "now_sec",
 ] as const;
@@ -40,7 +42,29 @@ export const TRANSFORM_DOCS: Record<TransformName, { label: string; args?: strin
   upper: { label: "转大写", note: "只对字符串生效" },
   lower: { label: "转小写", note: "只对字符串生效" },
   map_enum: { label: "枚举映射", args: "1=男,2=女", note: "未命中保持原值，不做二次猜测" },
+  to_str: { label: "转字符串", note: "数字/布尔转字符串；1.0 输出 \"1\"，对齐 VARCHAR 列" },
+  wkt_point: {
+    label: "拼 POINT WKT",
+    args: "a,b,c,d,e,f",
+    note: "输入取对象的 lon / lat；不带参数出经纬度 POINT(lon lat)，带 6 个参数按仿射出 Unity POINT(x y)",
+  },
 };
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const n = Number(value.trim());
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** 定点小数去尾 0：Rust 侧 fmt_number 的镜像 */
+function fmtNumber(value: number, decimals: number): string {
+  let text = value.toFixed(decimals);
+  if (text.includes(".")) text = text.replace(/0+$/, "").replace(/\.$/, "");
+  return text === "-0" ? "0" : text;
+}
 
 export class TransformError extends Error {
   constructor(
@@ -173,6 +197,44 @@ export function applyTransform(value: unknown, spec: string): unknown {
         if (pair.slice(0, at).trim() === src) return pair.slice(at + 1).trim();
       }
       return value;
+    }
+    case "to_str": {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "string") return value;
+      if (typeof value === "boolean") return String(value);
+      if (typeof value === "number") return String(value);
+      throw new TransformError(name, `${JSON.stringify(value)} 不能转字符串`);
+    }
+    case "wkt_point": {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new TransformError(name, "输入不是对象（需要 lon / lat）");
+      }
+      const obj = value as Record<string, unknown>;
+      const lon = asNumber(obj.lon);
+      const lat = asNumber(obj.lat);
+      if (lon === null) throw new TransformError(name, "缺少数字型 lon");
+      if (lat === null) throw new TransformError(name, "缺少数字型 lat");
+      let x: number;
+      let y: number;
+      let decimals: number;
+      if (args.length === 0) {
+        x = lon;
+        y = lat;
+        decimals = 7;
+      } else {
+        if (args.length !== 6) {
+          throw new TransformError(name, "参数只能是 0 个（经纬度）或 6 个（仿射常数 a,b,c,d,e,f）");
+        }
+        const [a, b, c, d, e, f] = args.map((raw) => {
+          const n = Number(raw);
+          if (!Number.isFinite(n)) throw new TransformError(name, `参数 ${raw} 不是数字`);
+          return n;
+        });
+        x = a * lon + b * lat + c;
+        y = d * lon + e * lat + f;
+        decimals = 3;
+      }
+      return `POINT(${fmtNumber(x, decimals)} ${fmtNumber(y, decimals)})`;
     }
     case "wkb_to_wkt": {
       if (typeof value !== "string") throw new TransformError(name, "WKB 不是字符串");

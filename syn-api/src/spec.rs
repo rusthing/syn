@@ -750,7 +750,7 @@ impl Verdict {
 ///
 /// 封闭集合：新增变换要改代码发版，不允许从配置里演化。
 /// 这是数据正确性的最后一道闸，配置层只能选、不能写。
-pub const TRANSFORMS: [&str; 13] = [
+pub const TRANSFORMS: [&str; 15] = [
     "trim",
     "strip_nul",
     "strip_suffix",
@@ -762,6 +762,8 @@ pub const TRANSFORMS: [&str; 13] = [
     "upper",
     "lower",
     "map_enum",
+    "to_str",
+    "wkt_point",
     "now_ms",
     "now_sec",
 ];

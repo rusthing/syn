@@ -123,6 +123,69 @@ pub fn apply(value: &Value, spec: &str) -> Result<Value, TransformError> {
             }
             Ok(value.clone())
         }
+        // 数字 / 布尔转字符串。整数型的浮点（1.0）输出不带小数点，
+        // 对齐目标的 VARCHAR 列（楼层 1.0 → "1"）。
+        "to_str" => match value {
+            Value::Null => Ok(Value::Null),
+            Value::String(s) => Ok(Value::String(s.clone())),
+            Value::Bool(b) => Ok(Value::String(b.to_string())),
+            Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Ok(Value::String(i.to_string()))
+                } else if let Some(u) = n.as_u64() {
+                    Ok(Value::String(u.to_string()))
+                } else if let Some(f) = n.as_f64() {
+                    Ok(Value::String(fmt_number(f, 6)))
+                } else {
+                    Err(TransformError::new(name, format!("{n} 不能转字符串")))
+                }
+            }
+            other => Err(TransformError::new(
+                name,
+                format!("{} 不能转字符串", other),
+            )),
+        },
+        // 由对象里的 lon / lat 拼 POINT WKT。
+        //
+        // 不带参数：原样经纬度 POINT(lon lat)；
+        // 带 6 个参数：按仿射变换到 Unity 平面坐标 POINT(x y)，
+        //   x = a*lon + b*lat + c, y = d*lon + e*lat + f。
+        // 参数是站点标定常数，写在任务 spec 里，标定变了改配置即可。
+        "wkt_point" => {
+            let obj = value
+                .as_object()
+                .ok_or_else(|| TransformError::new(name, "输入不是对象（需要 lon / lat）"))?;
+            let lon = obj
+                .get("lon")
+                .and_then(value_as_f64)
+                .ok_or_else(|| TransformError::new(name, "缺少数字型 lon"))?;
+            let lat = obj
+                .get("lat")
+                .and_then(value_as_f64)
+                .ok_or_else(|| TransformError::new(name, "缺少数字型 lat"))?;
+            let (x, y, decimals) = if args.is_empty() {
+                (lon, lat, 7)
+            } else {
+                if args.len() != 6 {
+                    return Err(TransformError::new(
+                        name,
+                        "参数只能是 0 个（经纬度）或 6 个（仿射常数 a,b,c,d,e,f）",
+                    ));
+                }
+                let a = arg_num(&args, 0, name)?;
+                let b = arg_num(&args, 1, name)?;
+                let c = arg_num(&args, 2, name)?;
+                let d = arg_num(&args, 3, name)?;
+                let e = arg_num(&args, 4, name)?;
+                let f = arg_num(&args, 5, name)?;
+                (a * lon + b * lat + c, d * lon + e * lat + f, 3)
+            };
+            Ok(Value::String(format!(
+                "POINT({} {})",
+                fmt_number(x, decimals),
+                fmt_number(y, decimals)
+            )))
+        }
         "wkb_to_wkt" => {
             let s = value
                 .as_str()
@@ -142,6 +205,29 @@ fn wkb_to_wkt(hex: &str) -> Result<String, String> {
 }
 
 /// 取用于比较的文本形式：数字不带小数点，便于写 `1=男` 这种映射
+/// 定点小数，去掉尾随 0：Unity 坐标 3 位（毫米级），经纬度 7 位
+fn fmt_number(v: f64, decimals: usize) -> String {
+    let mut s = format!("{v:.decimals$}");
+    if s.contains('.') {
+        while s.ends_with('0') {
+            s.pop();
+        }
+        if s.ends_with('.') {
+            s.pop();
+        }
+    }
+    if s == "-0" { "0".to_string() } else { s }
+}
+
+/// 数字或数字字符串转 f64
+fn value_as_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
+}
+
 fn scalar_text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -295,5 +381,46 @@ mod tests {
     #[test]
     fn unknown_transform_errors_out() {
         assert!(apply(&json!("x"), "nope").is_err());
+    }
+
+    #[test]
+    fn to_str_formats_integral_floats_without_decimal() {
+        assert_eq!(apply(&json!(1.0), "to_str").unwrap(), json!("1"));
+        assert_eq!(apply(&json!(2.5), "to_str").unwrap(), json!("2.5"));
+        assert_eq!(apply(&json!(7), "to_str").unwrap(), json!("7"));
+        assert_eq!(apply(&json!(true), "to_str").unwrap(), json!("true"));
+        assert_eq!(apply(&json!("x"), "to_str").unwrap(), json!("x"));
+        assert_eq!(apply(&json!(null), "to_str").unwrap(), Value::Null);
+        assert!(apply(&json!({"a": 1}), "to_str").is_err());
+    }
+
+    #[test]
+    fn wkt_point_keeps_lonlat_without_args() {
+        let v = json!({"lon": 109.71458896665276, "lat": 24.465980918812978});
+        assert_eq!(
+            apply(&v, "wkt_point").unwrap(),
+            json!("POINT(109.714589 24.4659809)")
+        );
+        // 数字字符串也认
+        let v = json!({"lon": "109.714", "lat": "24.466"});
+        assert_eq!(
+            apply(&v, "wkt_point").unwrap(),
+            json!("POINT(109.714 24.466)")
+        );
+        assert!(apply(&json!({"lon": 1}), "wkt_point").is_err());
+        assert!(apply(&json!("x"), "wkt_point").is_err());
+    }
+
+    #[test]
+    fn wkt_point_applies_affine_to_unity() {
+        // 老 dtw 同一点：WGS84(109.71458896665276, 24.465980918812978)
+        // → Unity(15.567486394840587, 108.76859723729379)
+        let v = json!({"lon": 109.71458896665276, "lat": 24.465980918812978});
+        let spec = "wkt_point(101358.15402896119,1028.7592569970438,-11145622.244827153,-938.7835384746468,110738.80560385383,-2606226.4877038845)";
+        assert_eq!(
+            apply(&v, spec).unwrap(),
+            json!("POINT(15.567 108.767)")
+        );
+        assert!(apply(&v, "wkt_point(1,2,3)").is_err());
     }
 }
