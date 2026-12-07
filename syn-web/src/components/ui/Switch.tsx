@@ -55,8 +55,9 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        // after 伪元素把可点区域扩到约 44px，视觉尺寸不变
-        "relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-2 after:content-['']",
+        // after 伪元素把可点区域扩到约 44px，视觉尺寸不变。
+        // keep-fade：轨道换色要跟滑块滑动同步，否则滑块还在走、底色先跳过去。
+        "keep-fade relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-2 after:content-['']",
         hasText && "justify-center",
         track,
         checked

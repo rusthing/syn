@@ -530,7 +530,9 @@ export function DecisionTable({
                   <tr
                     id={`rule-anchor-${row.path}`}
                     className={cn(
-                      "border-t border-line/70 transition-[background-color,opacity] duration-150",
+                      // 高亮跟着「概览里 hover 到哪条规则」瞬时切换：整行做颜色过渡
+                      // 每次都要重算整行样式，指针在概览上扫一遍会明显掉帧
+                      "border-t border-line/70",
                       row.depth === 1 && "bg-sunken/40",
                       row.depth >= 2 && "bg-sunken/80 text-muted",
                       hasError && "!bg-danger-soft",
