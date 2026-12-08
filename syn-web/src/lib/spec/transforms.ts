@@ -16,6 +16,7 @@ export const TRANSFORMS = [
   "to_bool_01",
   "wkb_to_wkt",
   "to_ms",
+  "shift_ms",
   "upper",
   "lower",
   "map_enum",
@@ -37,6 +38,11 @@ export const TRANSFORM_DOCS: Record<TransformName, { label: string; args?: strin
   to_bool_01: { label: "转布尔", note: "1/0、true/false、t/f 都认；其它值报错" },
   wkb_to_wkt: { label: "WKB→WKT", note: "十六进制与 base64（Debezium bytea 默认编码）都认，支持 Point/Line/Polygon 及 Multi" },
   to_ms: { label: "补成毫秒", args: "", note: "小于 1e11 的按秒处理乘 1000，否则原样" },
+  shift_ms: {
+    label: "平移毫秒",
+    args: "-28800000",
+    note: "加上参数（毫秒，可为负）修正固定时间偏差；0 值原样保留",
+  },
   now_ms: { label: "当前毫秒时间戳", args: "", note: "覆盖输入值，取处理时刻的 Unix 毫秒；写服务端时间戳用" },
   now_sec: { label: "当前秒时间戳", args: "", note: "覆盖输入值，取处理时刻的 Unix 秒" },
   upper: { label: "转大写", note: "只对字符串生效" },
@@ -180,6 +186,13 @@ export function applyTransform(value: unknown, spec: string): unknown {
       if (typeof value !== "number") throw new TransformError(name, "不是数字");
       // 秒级时间戳补成毫秒；已经是毫秒的不动，避免乘两次
       return value > 0 && value < 1e11 ? Math.trunc(value * 1000) : Math.trunc(value);
+    }
+    case "shift_ms": {
+      if (typeof value !== "number") throw new TransformError(name, "不是数字");
+      const delta = Number(args[0]);
+      if (!Number.isFinite(delta)) throw new TransformError(name, `参数 ${args[0]} 不是数字`);
+      // 0 表示「从未上报」，不能被平移成负数
+      return value === 0 ? 0 : Math.trunc(value + delta);
     }
     case "now_ms":
       return Date.now();

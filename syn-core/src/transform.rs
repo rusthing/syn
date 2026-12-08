@@ -102,6 +102,23 @@ pub fn apply(value: &Value, spec: &str) -> Result<Value, TransformError> {
             let ms = if n > 0.0 && n < 1e11 { n * 1000.0 } else { n };
             Ok(Value::from(ms as i64))
         }
+        // 毫秒时间戳平移。参数是毫秒偏移，可为负。
+        //
+        // 用在「源库把本地时间存成 DATETIME、CDC 却按 UTC 解释」这类固定偏差上：
+        // 懋特 bcon.update_time 是 +08 的本地时间，Debezium 按 UTC 转成 epoch，
+        // 出来的毫秒比真实时刻大 8 小时，接一个 shift_ms(-28800000) 对回来。
+        // 双路径（全量快照的 JDBC 读、增量流的 binlog 读）偏差一致，所以挂一处就够。
+        "shift_ms" => {
+            let delta = arg_num(&args, 0, name)?;
+            let n = value
+                .as_f64()
+                .ok_or_else(|| TransformError::new(name, "不是数字"))?;
+            // 0 值原样保留：info_update_ms 的 0 表示「从未上报」，不能被平移成负数
+            if n == 0.0 {
+                return Ok(Value::from(0i64));
+            }
+            Ok(Value::from((n + delta) as i64))
+        }
         // 当前处理时刻。不看输入值，直接覆盖：用于写 createMs / updateMs 这类
         // 服务端时间戳；要保留源时间戳就别挂这个变换。
         "now_ms" => Ok(Value::from(now_ms())),
@@ -343,8 +360,29 @@ mod tests {
     }
 
     #[test]
-    fn now_overrides_input_with_current_timestamp() {
-        let before_ms = now_ms();
+    fn shift_ms_corrects_epoch_offset() {
+        // 懋特 update_time = 2026-12-07 23:45:04（+08 本地），Debezium 按 UTC
+        // 解释成 1796687104000，比真实时刻大 8 小时；减回去应等于 1796658304000
+        assert_eq!(
+            apply(&json!(1796687104000i64), "shift_ms(-28800000)").unwrap(),
+            json!(1796658304000i64)
+        );
+        // 正偏移同样支持
+        assert_eq!(
+            apply(&json!(1796658304000i64), "shift_ms(28800000)").unwrap(),
+            json!(1796687104000i64)
+        );
+        // 0 表示「从未上报」，不能被平移成负数
+        assert_eq!(
+            apply(&json!(0), "shift_ms(-28800000)").unwrap(),
+            json!(0)
+        );
+        assert!(apply(&json!("x"), "shift_ms(-28800000)").is_err());
+        assert!(apply(&json!(1), "shift_ms").is_err());
+    }
+
+    #[test]
+    fn now_overrides_input_with_current_timestamp() {        let before_ms = now_ms();
         let ms = apply(&json!("whatever"), "now_ms").unwrap();
         let after_ms = now_ms();
         let ms = ms.as_i64().unwrap();
