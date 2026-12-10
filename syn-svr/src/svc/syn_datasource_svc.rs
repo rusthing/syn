@@ -37,7 +37,7 @@ impl SynDatasourceSvc {
         let db = get_db_conn()?;
         let rows = SynDatasourceDao::list_by_condition::<_, Model>(
             Condition::all(),
-            &dto.order_by(),
+            &Some("code:asc".to_string()),
             db.as_ref(),
         )
         .await?;

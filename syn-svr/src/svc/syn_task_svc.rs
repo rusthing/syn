@@ -83,7 +83,7 @@ impl SynTaskSvc {
         let db = get_db_conn()?;
         let list = SynTaskDao::list_by_condition::<_, Model>(
             Condition::all(),
-            &dto.order_by(),
+            &Some("sort_order:asc,id:asc".to_string()),
             db.as_ref(),
         )
         .await?;
