@@ -79,9 +79,22 @@ pub struct SynDatasourceQueryDto {
     pub page_num: Option<u64>,
     /// 每页条数
     pub page_size: Option<u64>,
+    /// 排序，`列名:asc|desc`；缺省按下述默认排序
+    #[serde(rename = "_orderBy")]
+    pub order_by: Option<String>,
 }
 
 impl SynDatasourceQueryDto {
+    /// 排序表达式，缺省 code:asc
+    pub fn order_by(&self) -> Option<String> {
+        self.order_by
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| Some("code:asc".to_string()))
+    }
+
     /// 页码，缺省 1
     pub fn page_num(&self) -> u64 {
         self.page_num.filter(|n| *n > 0).unwrap_or(1)

@@ -37,7 +37,7 @@ impl SynDatasourceSvc {
         let db = get_db_conn()?;
         let rows = SynDatasourceDao::list_by_condition::<_, Model>(
             Condition::all(),
-            &Some("code:asc".to_string()),
+            &dto.order_by(),
             db.as_ref(),
         )
         .await?;
@@ -71,7 +71,7 @@ impl SynDatasourceSvc {
         }
         let (page_num, total, rows) = SynDatasourceDao::page_by_condition::<_, Model>(
             cond,
-            &Some("code:asc".to_string()),
+            &dto.order_by(),
             U64(dto.page_num()),
             U64(dto.page_size()),
             db.as_ref(),

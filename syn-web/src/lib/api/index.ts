@@ -102,6 +102,8 @@ export interface TaskQuery {
   enabled?: boolean;
   pageNum?: number;
   pageSize?: number;
+  /** 排序，`列名:asc|desc` */
+  _orderBy?: string;
 }
 
 export const tasks = {
@@ -190,6 +192,8 @@ export interface DeliveryQuery {
   keyword?: string;
   pageNum?: number;
   pageSize?: number;
+  /** 排序，`列名:asc|desc` */
+  _orderBy?: string;
 }
 
 export const deliveries = {
@@ -198,9 +202,9 @@ export const deliveries = {
 };
 
 export const idem = {
-  page: (query: { keyword?: string; pageNum?: number; pageSize?: number } = {}): Promise<
-    Page<IdemRecord>
-  > => (isMock() ? mockIdem.page(query) : liveIdem.page(query)),
+  page: (
+    query: { keyword?: string; pageNum?: number; pageSize?: number; _orderBy?: string } = {},
+  ): Promise<Page<IdemRecord>> => (isMock() ? mockIdem.page(query) : liveIdem.page(query)),
 };
 
 export const overview = {

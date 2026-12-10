@@ -62,7 +62,7 @@ impl SynTaskSvc {
 
         let (page_num, total, list) = SynTaskDao::page_by_condition::<_, Model>(
             cond,
-            &Some("sort_order:asc,id:asc".to_string()),
+            &dto.order_by(),
             U64(dto.page_num()),
             U64(dto.page_size()),
             db.as_ref(),
@@ -83,7 +83,7 @@ impl SynTaskSvc {
         let db = get_db_conn()?;
         let list = SynTaskDao::list_by_condition::<_, Model>(
             Condition::all(),
-            &Some("sort_order:asc,id:asc".to_string()),
+            &dto.order_by(),
             db.as_ref(),
         )
         .await?;

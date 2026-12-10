@@ -69,6 +69,10 @@ impl SynDeliverySvc {
 
         let (where_sql, values) = build_filters(&dto, task_ids.as_deref());
 
+        // union 结果是派生表，排序只能落在它暴露出来的列上：白名单拼 SQL，
+        // 用户给的值一律不直接进语句，只用于命中列名与升降序
+        let order_clause = order_clause(&dto.order_by());
+
         let count_stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
             format!("select count(*) as n from ({UNION_SQL}) u where {where_sql}"),
@@ -94,7 +98,7 @@ impl SynDeliverySvc {
         let offset_at = page_values.len();
         let list_sql = format!(
             "select * from ({UNION_SQL}) u where {where_sql} \
-             order by u.create_ms desc, u.id desc, u.source \
+             order by {order_clause} \
              limit ${limit_at} offset ${offset_at}"
         );
         let rows = db
@@ -117,6 +121,44 @@ impl SynDeliverySvc {
             list,
         ))
     }
+}
+
+/// union 结果里允许排序的列（派生表的列名，不含 `source` 之类的内部字段）
+const SORTABLE_COLUMNS: &[&str] = &[
+    "task_name",
+    "create_ms",
+    "op",
+    "verdict",
+    "code",
+    "stage",
+    "record_key",
+    "http_status",
+    "latency_ms",
+];
+
+/// 把 `列名:asc|desc` 翻成 `u.col asc`；认不出来的列直接忽略，认不出任何列就走默认
+fn order_clause(order_by: &Option<String>) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(raw) = order_by {
+        for item in raw.split(',') {
+            let item = item.trim();
+            let (col, dir) = match item.strip_suffix(":desc") {
+                Some(col) => (col, "desc"),
+                None => (item.strip_suffix(":asc").unwrap_or(item), "asc"),
+            };
+            let col = col.trim();
+            if SORTABLE_COLUMNS.contains(&col) {
+                parts.push(format!("u.{col} {dir}"));
+            }
+        }
+    }
+    if parts.is_empty() {
+        parts.push("u.create_ms desc".to_string());
+    }
+    // 兜底：同一时间戳下明细与台账两组行混排，没有 id/source 排不稳
+    parts.push("u.id desc".to_string());
+    parts.push("u.source".to_string());
+    parts.join(", ")
 }
 
 /// 把一行 union 结果翻译成 VO；解码失败按 500 暴露，不静默补 0

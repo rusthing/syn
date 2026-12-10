@@ -218,7 +218,8 @@
    */
   .col-sticky {
     position: sticky;
-    left: 0;
+    /* 序号列占住 left:0，业务首列顺次右移；无序号列时回退 0 */
+    left: var(--table-seq-w, 0px);
     z-index: 1;
     background: var(--color-surface);
     box-shadow: 1px 0 0 var(--color-line);
@@ -258,6 +259,74 @@
   tr:hover > .col-sticky-right,
   tr:hover > .col-sticky-right-offset {
     background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
+  }
+
+  /* ---------------------------------------------------------------- 表格规范
+     序号列、表头吸顶、列宽拖拽、密度：与 `adm-rs/doc/前端表格统一规范.md` 对齐。
+     吸顶靠 sticky，所以表格必须 border-separate —— collapse 下 sticky 的边框会跟着滚。 */
+  .spec-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .spec-table .col-seq {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    box-shadow: 1px 0 0 var(--color-line);
+  }
+
+  .spec-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--color-sunken);
+  }
+
+  .spec-table thead th.col-seq {
+    z-index: 8;
+    background: var(--color-sunken);
+  }
+
+  .spec-table thead th.col-sticky {
+    z-index: 7;
+  }
+
+  .spec-table tbody tr:hover > .col-seq {
+    background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
+  }
+
+  /* 列宽手柄：探在列右缘，吃掉 6px 命中区 */
+  .spec-table thead th .col-resizer {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    z-index: 9;
+    height: 100%;
+    width: 7px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .spec-table thead th .col-resizer:hover {
+    background: color-mix(in srgb, var(--color-accent, #2563eb) 25%, transparent);
+  }
+
+  /* 密度：只改上下内边距，不动字号与列宽 */
+  .spec-table[data-density="middle"] > thead > tr > th,
+  .spec-table[data-density="middle"] > tbody > tr > td,
+  .spec-table[data-density="middle"] > tfoot > tr > td {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .spec-table[data-density="compact"] > thead > tr > th,
+  .spec-table[data-density="compact"] > tbody > tr > td,
+  .spec-table[data-density="compact"] > tfoot > tr > td {
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
 
   .live-dot::after {

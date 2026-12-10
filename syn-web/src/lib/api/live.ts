@@ -441,6 +441,8 @@ export interface TaskQuery {
   enabled?: boolean;
   pageNum?: number;
   pageSize?: number;
+  /** 排序，`列名:asc|desc`；缺省按 sort_order,id */
+  _orderBy?: string;
 }
 
 export const liveTasks = {
@@ -654,6 +656,8 @@ export interface DeliveryQuery {
   keyword?: string;
   pageNum?: number;
   pageSize?: number;
+  /** 排序，`列名:asc|desc`；缺省按 create_ms desc */
+  _orderBy?: string;
 }
 
 export const liveDeliveries = {
@@ -666,12 +670,13 @@ export const liveDeliveries = {
         verdict: query.verdict,
         pageNum: query.pageNum,
         pageSize: query.pageSize,
+        _orderBy: query._orderBy,
       },
     }).then((p) => toPage(p, toDelivery)),
 };
 
 export const liveIdem = {
-  page: (query: { keyword?: string; pageNum?: number; pageSize?: number } = {}): Promise<
+  page: (query: { keyword?: string; pageNum?: number; pageSize?: number; _orderBy?: string } = {}): Promise<
     Page<IdemRecord>
   > =>
     request<WirePage<WireIdem>>("/syn/idem/page", { query: { ...query } }).then((p) =>

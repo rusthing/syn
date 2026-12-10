@@ -18,7 +18,20 @@ import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/time";
 import type { DatasourceInfo } from "@/lib/api/types";
 import { useDatasourceMutations, useDatasources } from "@/hooks/use-sources";
+import { nextSort, sortRows, type SortState } from "@/lib/sort-rows";
 import { DatasourceEditorDrawer } from "./DatasourceEditorDrawer";
+
+/** 列设置条目：与表头一一对应 */
+const COLUMNS = [
+  { key: "name", label: "名称" },
+  { key: "code", label: "编码 code" },
+  { key: "target", label: "目标（脱敏）" },
+  { key: "pool", label: "连接池上限" },
+  { key: "remark", label: "备注" },
+  { key: "update", label: "更新时间" },
+  { key: "enabled", label: "启用" },
+  { key: "ops", label: "操作" },
+];
 
 export function DatasourcesPage() {
   const { data, isLoading, error, refetch } = useDatasources();
@@ -30,8 +43,17 @@ export function DatasourcesPage() {
     datasource: null,
   });
   const [removing, setRemoving] = useState<DatasourceInfo | null>(null);
+  /** 数据源是全量列表（没有分页参数），排序在本地做 */
+  const [sort, setSort] = useState<SortState | null>(null);
 
-  const list = data ?? [];
+  const handleSort = (key: string) => setSort((current) => nextSort(current, key));
+
+  const list = sortRows<DatasourceInfo>(data ?? [], sort, (key, row) => {
+    if (key === "update_ms") return row.update_ms ?? null;
+    if (key === "maxConnections") return row.maxConnections;
+    if (key === "enabled") return row.enabled;
+    return (row as unknown as Record<string, unknown>)[key] ?? null;
+  });
   const enabled = list.filter((d) => d.enabled).length;
   const connTotal = list.reduce((acc, d) => acc + d.maxConnections, 0);
 
@@ -75,7 +97,8 @@ export function DatasourcesPage() {
         />
       </div>
 
-      <Panel>
+      <div className="flex min-h-0 flex-1 flex-col">
+      <Panel className="flex min-h-0 flex-1 flex-col">
         {isLoading ? (
           <div className="space-y-2 p-3">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -93,19 +116,29 @@ export function DatasourcesPage() {
             }
           />
         ) : (
-          <TableShell minWidth={1040}>
+          <TableShell
+            pageKey="datasources"
+            minWidth={1040}
+            total={list.length}
+            onRefresh={() => void refetch()}
+            columns={COLUMNS}
+          >
             <thead>
               <tr>
-                <Th sticky className="w-[150px]">
+                <Th sticky sortKey="name" sort={sort} onSort={handleSort} className="w-[150px]">
                   名称
                 </Th>
-                <Th className="w-[140px]">编码 code</Th>
+                <Th sortKey="code" sort={sort} onSort={handleSort} className="w-[140px]">
+                  编码 code
+                </Th>
                 <Th className="w-[200px]">目标（脱敏）</Th>
-                <Th align="right" className="w-[104px]">
+                <Th align="right" sortKey="maxConnections" sort={sort} onSort={handleSort} className="w-[104px]">
                   连接池上限
                 </Th>
                 <Th className="w-[180px]">备注</Th>
-                <Th className="w-[110px]">更新时间</Th>
+                <Th sortKey="update_ms" sort={sort} onSort={handleSort} className="w-[110px]">
+                  更新时间
+                </Th>
                 <Th align="center" stickyRight stickyRightOffset={96} className="w-[76px]">
                   启用
                 </Th>
@@ -196,7 +229,7 @@ export function DatasourcesPage() {
         )}
       </Panel>
 
-      <p className="mt-2 flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-muted">
+      <p className="mt-2 flex shrink-0 items-start gap-1.5 px-1 text-[11px] leading-relaxed text-muted">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" />
         连接串含账号密码，服务端读接口一律返回脱敏后的
         <code className="font-mono"> target </code>（host:port/db），绝不回显明文；编辑时留空连接串即表示不修改。
@@ -227,6 +260,7 @@ export function DatasourcesPage() {
           });
         }}
       />
+      </div>
     </>
   );
 }

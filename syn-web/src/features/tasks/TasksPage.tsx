@@ -16,7 +16,22 @@ import type { SyncTask } from "@/lib/api/types";
 import { countRules, verdictRules } from "@/lib/spec/rules";
 import { useTaskMutations, useTasksPage } from "@/hooks/use-tasks";
 import { useDebounced } from "@/hooks/use-debounce";
+import { nextSort, sortRows } from "@/lib/sort-rows";
 import { TaskEditorDrawer } from "./TaskEditorDrawer";
+
+/** 列设置条目：与表头一一对应 */
+const COLUMNS = [
+  { key: "task", label: "任务" },
+  { key: "topic", label: "topic" },
+  { key: "order", label: "排序" },
+  { key: "target", label: "目标" },
+  { key: "spec", label: "五段" },
+  { key: "hits", label: "24h 命中" },
+  { key: "fail", label: "失败率" },
+  { key: "last", label: "最近命中" },
+  { key: "enabled", label: "启用" },
+  { key: "ops", label: "操作" },
+];
 
 export function TasksPage() {
   const [keyword, setKeyword] = useState("");
@@ -25,6 +40,10 @@ export function TasksPage() {
   const [editing, setEditing] = useState<SyncTask | null>(null);
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<SyncTask | null>(null);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+
+  /** 任务列表一次取满（pageSize 100），排序走本地 */
+  const handleSort = (key: string) => setSort((current) => nextSort(current, key));
 
   const debounced = useDebounced(keyword, 250);
   const navigate = useNavigate();
@@ -42,12 +61,26 @@ export function TasksPage() {
     [debounced, topic, enabled],
   );
 
-  const { data, isLoading, error, refetch } = useTasksPage(query);
+  const { data, isLoading, error, refetch, isFetching } = useTasksPage(query);
 
   const topics = useMemo(() => {
     const set = new Set((data?.list ?? []).map((t) => t.topic));
     return [...set].sort();
   }, [data]);
+
+  /** 排序后的行：命中/失败率/最近命中这些是从 stats 里算的，取值要绕一层 */
+  const rows = useMemo(
+    () =>
+      sortRows<SyncTask>(data?.list ?? [], sort, (key, row) => {
+        if (key === "order") return row.sort_order ?? null;
+        if (key === "hits") return row.stats.total;
+        if (key === "fail") return row.stats.total ? (row.stats.fatal + row.stats.retriable) / row.stats.total : null;
+        if (key === "last") return row.stats.last_hit_ms ?? null;
+        if (key === "enabled") return row.enabled;
+        return (row as unknown as Record<string, unknown>)[key] ?? null;
+      }),
+    [data, sort],
+  );
 
   const stats = useMemo(() => {
     const list = data?.list ?? [];
@@ -109,8 +142,9 @@ export function TasksPage() {
         />
       </div>
 
-      <Panel>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      <div className="flex min-h-0 flex-1 flex-col">
+      <Panel className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -149,7 +183,6 @@ export function TasksPage() {
               </button>
             ))}
           </div>
-          <span className="ml-auto text-[11.5px] text-muted">{data ? `${data.total} 个任务` : ""}</span>
         </div>
 
         {isLoading ? (
@@ -169,25 +202,36 @@ export function TasksPage() {
             }
           />
         ) : (
-          <TableShell minWidth={900}>
+          <TableShell
+            pageKey="tasks"
+            minWidth={900}
+            total={data?.total ?? 0}
+            onRefresh={() => void refetch()}
+            refreshing={isFetching}
+            columns={COLUMNS}
+          >
             <thead>
               <tr>
-                <Th sticky className="w-[240px]">
+                <Th sticky sortKey="name" sort={sort} onSort={handleSort} className="w-[240px]">
                   任务
                 </Th>
-                <Th className="w-[150px]">topic</Th>
-                <Th align="center" className="w-[62px]">
+                <Th sortKey="topic" sort={sort} onSort={handleSort} className="w-[150px]">
+                  topic
+                </Th>
+                <Th align="center" sortKey="order" sort={sort} onSort={handleSort} className="w-[62px]">
                   排序
                 </Th>
                 <Th className="w-[150px]">目标</Th>
                 <Th className="w-[120px]">五段</Th>
-                <Th align="right" className="w-[92px]">
+                <Th align="right" sortKey="hits" sort={sort} onSort={handleSort} className="w-[92px]">
                   24h 命中
                 </Th>
-                <Th align="right" className="w-[78px]">
+                <Th align="right" sortKey="fail" sort={sort} onSort={handleSort} className="w-[78px]">
                   失败率
                 </Th>
-                <Th className="w-[86px]">最近命中</Th>
+                <Th sortKey="last" sort={sort} onSort={handleSort} className="w-[86px]">
+                  最近命中
+                </Th>
                 <Th align="center" stickyRight stickyRightOffset={132} className="w-[76px]">
                   启用
                 </Th>
@@ -197,10 +241,10 @@ export function TasksPage() {
               </tr>
             </thead>
             <tbody>
-              {(data?.list ?? []).length === 0 && (
+              {rows.length === 0 && (
                 <EmptyRow colSpan={10}>没有符合条件的任务。换个筛选，或新建一个。</EmptyRow>
               )}
-              {(data?.list ?? []).map((task) => {
+              {rows.map((task) => {
                 const bad = task.stats.fatal + task.stats.retriable;
                 const badRate = percent(bad, task.stats.total || 1);
                 return (
@@ -305,7 +349,7 @@ export function TasksPage() {
         )}
       </Panel>
 
-      <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted">
+      <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">
         配置改的是库里的 <code className="font-mono">syn_task</code>，执行器读的是内存快照：
         每次写库都会发刷新信号、各副本下一拍自动重载，不需要重启进程；顶栏的「重载快照」是手动兜底。
       </p>
@@ -343,6 +387,7 @@ export function TasksPage() {
           });
         }}
       />
+      </div>
     </>
   );
 }

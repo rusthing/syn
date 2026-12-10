@@ -11,6 +11,16 @@ import { useDebounced } from "@/hooks/use-debounce";
 import { VerdictBadge } from "@/components/spec/badges";
 import { cn } from "@/lib/utils";
 
+/** 列设置条目：与表头一一对应 */
+const COLUMNS = [
+  { key: "task", label: "任务" },
+  { key: "idem", label: "幂等键" },
+  { key: "hits", label: "命中次数" },
+  { key: "verdict", label: "最近结论" },
+  { key: "first", label: "首次" },
+  { key: "last", label: "最近" },
+];
+
 /**
  * 幂等台账。
  *
@@ -21,12 +31,23 @@ import { cn } from "@/lib/utils";
 export function IdemPage() {
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const debounced = useDebounced(keyword, 250);
 
-  const { data, isLoading, error, refetch } = useIdem({
+  /** 三态：未激活 → 升序 → 降序 → 未激活（回到默认排序） */
+  const handleSort = (key: string) => {
+    setPage(1);
+    setSort((current) => {
+      if (current?.key !== key) return { key, dir: "asc" };
+      return current.dir === "asc" ? { key, dir: "desc" } : null;
+    });
+  };
+
+  const { data, isLoading, error, refetch, isFetching } = useIdem({
     keyword: debounced.trim() || undefined,
     pageNum: page,
     pageSize: 25,
+    _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
   });
 
   const list = data?.list ?? [];
@@ -39,8 +60,9 @@ export function IdemPage() {
         subtitle="快照重放、重叠回读、人工重投可能送来同一份数据；命中已有记录就按已处理对待，不再写库、不再发下游。"
       />
 
-      <Panel>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      <div className="flex min-h-0 flex-1 flex-col">
+      <Panel className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -53,10 +75,9 @@ export function IdemPage() {
               }}
             />
           </div>
-          <span className="ml-auto flex items-center gap-3 text-[11.5px] text-muted">
-            <span>共 {data?.total ?? 0} 条</span>
-            {dup > 0 && <span className="text-warn">本页重复命中 {dup} 条</span>}
-          </span>
+          {dup > 0 && (
+            <span className="ml-auto text-[11.5px] text-warn">本页重复命中 {dup} 条</span>
+          )}
         </div>
 
         {isLoading ? (
@@ -76,21 +97,32 @@ export function IdemPage() {
             }
           />
         ) : (
-          <TableShell minWidth={820}>
+          <TableShell
+            pageKey="idem"
+            minWidth={820}
+            total={data?.total ?? 0}
+            onRefresh={() => void refetch()}
+            refreshing={isFetching}
+            columns={COLUMNS}
+          >
             <thead>
               <tr>
-                <Th sticky className="w-[150px]">
+                <Th sticky sortKey="task_id" sort={sort} onSort={handleSort} className="w-[150px]">
                   任务
                 </Th>
-                <Th>幂等键</Th>
-                <Th align="center" className="w-[92px]">
+                <Th sortKey="idem_key" sort={sort} onSort={handleSort}>
+                  幂等键
+                </Th>
+                <Th align="center" sortKey="hits" sort={sort} onSort={handleSort} className="w-[92px]">
                   命中次数
                 </Th>
-                <Th className="w-[84px]">最近结论</Th>
-                <Th align="right" className="w-[132px]">
+                <Th sortKey="verdict" sort={sort} onSort={handleSort} className="w-[84px]">
+                  最近结论
+                </Th>
+                <Th align="right" sortKey="create_ms" sort={sort} onSort={handleSort} className="w-[132px]">
                   首次
                 </Th>
-                <Th align="right" className="w-[132px]">
+                <Th align="right" sortKey="update_ms" sort={sort} onSort={handleSort} className="w-[132px]">
                   最近
                 </Th>
               </tr>
@@ -131,12 +163,13 @@ export function IdemPage() {
         )}
       </Panel>
 
-      <div className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2.5">
+      <div className="mt-3 flex shrink-0 items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2.5">
         <Fingerprint className="mt-0.5 size-4 shrink-0 text-muted" />
         <p className="text-[11.5px] leading-relaxed text-muted">
           键由执行器生成：<code className="font-mono">topic + 主键 + 版本号</code> 的摘要。同一条记录改报文重投不会命中
           —— 那是「新的处理」，不该被旧台账挡住。命中次数持续增长的键，通常在说明上游在反复重放。
         </p>
+      </div>
       </div>
     </>
   );

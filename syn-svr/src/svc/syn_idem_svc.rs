@@ -48,7 +48,7 @@ impl SynIdemSvc {
 
         let (page_num, total, rows) = SynIdemDao::page_by_condition::<_, IdemModel>(
             cond,
-            &Some("create_ms:desc".to_string()),
+            &dto.order_by(),
             U64(dto.page_num()),
             U64(dto.page_size()),
             db.as_ref(),

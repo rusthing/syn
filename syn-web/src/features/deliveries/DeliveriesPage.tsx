@@ -24,12 +24,36 @@ const VERDICT_FILTERS: Array<{ value: "" | Verdict; label: string }> = [
 
 const PAGE_SIZE = 25;
 
+/** 列设置里的条目：与表头一一对应（序号列不在其中，固定保留） */
+const COLUMNS = [
+  { key: "task", label: "任务" },
+  { key: "create", label: "时间" },
+  { key: "op", label: "op" },
+  { key: "verdict", label: "结论" },
+  { key: "code", label: "分类码" },
+  { key: "stage", label: "段" },
+  { key: "record", label: "记录键" },
+  { key: "http", label: "HTTP" },
+  { key: "latency", label: "耗时" },
+  { key: "detail", label: "详情" },
+];
+
 export function DeliveriesPage() {
   const [taskName, setTaskName] = useState("");
   const [verdict, setVerdict] = useState<"" | Verdict>("");
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [selected, setSelected] = useState<Delivery | null>(null);
+
+  /** 三态：未激活 → 升序 → 降序 → 未激活（回到后端默认排序） */
+  const handleSort = (key: string) => {
+    setPage(1);
+    setSort((current) => {
+      if (current?.key !== key) return { key, dir: "asc" };
+      return current.dir === "asc" ? { key, dir: "desc" } : null;
+    });
+  };
 
   const debounced = useDebounced(keyword, 250);
   const { data: tasks } = useAllTasks();
@@ -41,8 +65,9 @@ export function DeliveriesPage() {
       keyword: debounced.trim() || undefined,
       pageNum: page,
       pageSize: PAGE_SIZE,
+      _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
     }),
-    [taskName, verdict, debounced, page],
+    [taskName, verdict, debounced, page, sort],
   );
 
   const { data, isLoading, error, refetch, isFetching } = useDeliveries(query);
@@ -56,8 +81,9 @@ export function DeliveriesPage() {
         subtitle="成功和跳过按去重记录判断，失败和重试看投递明细。成功和跳过返回 200，失败返回 400，重试返回 503，下游据此决定收下还是进死信。"
       />
 
-      <Panel>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      <div className="flex min-h-0 flex-1 flex-col">
+      <Panel className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -105,8 +131,6 @@ export function DeliveriesPage() {
               </button>
             ))}
           </div>
-          {isFetching && <span className="text-[11px] text-muted">刷新中…</span>}
-          <span className="ml-auto text-[11.5px] text-muted">共 {total} 条</span>
         </div>
 
         {isLoading ? (
@@ -126,24 +150,41 @@ export function DeliveriesPage() {
             }
           />
         ) : (
-          <TableShell minWidth={960}>
+          <TableShell
+            pageKey="deliveries"
+            minWidth={960}
+            total={total}
+            onRefresh={() => void refetch()}
+            refreshing={isFetching}
+            columns={COLUMNS}
+          >
             <thead>
               <tr>
-                <Th sticky className="w-[132px]">
+                <Th sticky sortKey="task_name" sort={sort} onSort={handleSort} className="w-[132px]">
                   任务
                 </Th>
-                <Th className="w-[108px]">时间</Th>
-                <Th align="center" className="w-[46px]">
+                <Th sortKey="create_ms" sort={sort} onSort={handleSort} className="w-[108px]">
+                  时间
+                </Th>
+                <Th align="center" sortKey="op" sort={sort} onSort={handleSort} className="w-[64px]">
                   op
                 </Th>
-                <Th className="w-[84px]">结论</Th>
-                <Th className="w-[150px]">分类码</Th>
-                <Th className="w-[62px]">段</Th>
-                <Th className="w-[210px]">记录键</Th>
-                <Th align="right" className="w-[56px]">
+                <Th sortKey="verdict" sort={sort} onSort={handleSort} className="w-[84px]">
+                  结论
+                </Th>
+                <Th sortKey="code" sort={sort} onSort={handleSort} className="w-[150px]">
+                  分类码
+                </Th>
+                <Th sortKey="stage" sort={sort} onSort={handleSort} className="w-[62px]">
+                  段
+                </Th>
+                <Th sortKey="record_key" sort={sort} onSort={handleSort} className="w-[210px]">
+                  记录键
+                </Th>
+                <Th align="right" sortKey="http_status" sort={sort} onSort={handleSort} className="w-[78px]">
                   HTTP
                 </Th>
-                <Th align="right" className="w-[76px]">
+                <Th align="right" sortKey="latency_ms" sort={sort} onSort={handleSort} className="w-[76px]">
                   耗时
                 </Th>
                 <Th stickyRight className="w-[120px]">
@@ -228,10 +269,11 @@ export function DeliveriesPage() {
         )}
       </Panel>
 
-      <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted">
+      <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">
         「重试」不是执行器在重试：它把结论翻成 503 交还 sink，重试预算在 sink 的{" "}
         <code className="font-mono">http.retry.*</code> 里。执行器自己从不重试。
       </p>
+      </div>
 
       <DeliveryDetail delivery={selected} onClose={() => setSelected(null)} />
     </>
