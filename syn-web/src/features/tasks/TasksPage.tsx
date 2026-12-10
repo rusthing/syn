@@ -71,7 +71,7 @@ export function TasksPage() {
   /** 排序后的行：命中/失败率/最近命中这些是从 stats 里算的，取值要绕一层 */
   const rows = useMemo<SyncTask[]>(
     () =>
-      sortRows<SyncTask>(data?.list ?? [], sort, (key, row) => {
+      sortRows<SyncTask>(data?.list ?? [], sort, (key: string, row: SyncTask) => {
         if (key === "order") return row.sort_order ?? null;
         if (key === "hits") return row.stats.total;
         if (key === "fail") return row.stats.total ? (row.stats.fatal + row.stats.retriable) / row.stats.total : null;
