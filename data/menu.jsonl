@@ -1,0 +1,11 @@
+{"a":"syn","t":"001","c":"overview","n":"总览","p":"/","cp":null,"lt":1,"ic":"gauge","v":true,"k":false,"en":true,"rm":"五段编排的实时状态与最近投递"}
+{"a":"syn","t":"002","c":"orchestration","n":"编排","p":"/topology","cp":null,"lt":1,"ic":"workflow","v":true,"k":false,"en":true,"rm":"拓扑与试跑台"}
+{"a":"syn","t":"002001","c":"topology","n":"拓扑","p":"/topology","cp":"topology","lt":1,"ic":"share-2","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"002002","c":"playground","n":"试跑台","p":"/playground","cp":"playground","lt":1,"ic":"flask-conical","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"003","c":"config","n":"配置","p":"/tasks","cp":null,"lt":1,"ic":"settings","v":true,"k":false,"en":true,"rm":"任务、数据来源与数据源"}
+{"a":"syn","t":"003001","c":"tasks","n":"同步任务","p":"/tasks","cp":"tasks","lt":1,"ic":"list-checks","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"003002","c":"sources","n":"数据来源","p":"/sources","cp":"sources","lt":1,"ic":"download","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"003003","c":"datasources","n":"数据源","p":"/datasources","cp":"datasources","lt":1,"ic":"database","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"004","c":"ledger","n":"台账","p":"/deliveries","cp":null,"lt":1,"ic":"scroll-text","v":true,"k":false,"en":true,"rm":"投递记录与幂等台账"}
+{"a":"syn","t":"004001","c":"deliveries","n":"投递记录","p":"/deliveries","cp":"deliveries","lt":1,"ic":"truck","v":true,"k":false,"en":true,"rm":null}
+{"a":"syn","t":"004002","c":"idem","n":"幂等台账","p":"/idem","cp":"idem","lt":1,"ic":"fingerprint","v":true,"k":false,"en":true,"rm":null}
