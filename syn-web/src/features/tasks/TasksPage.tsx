@@ -69,7 +69,7 @@ export function TasksPage() {
   }, [data]);
 
   /** 排序后的行：命中/失败率/最近命中这些是从 stats 里算的，取值要绕一层 */
-  const rows = useMemo(
+  const rows = useMemo<SyncTask[]>(
     () =>
       sortRows<SyncTask>(data?.list ?? [], sort, (key, row) => {
         if (key === "order") return row.sort_order ?? null;
