@@ -1,0 +1,13 @@
+{
+  "app": "syn",
+  "components": [
+    "datasources",
+    "deliveries",
+    "idem",
+    "overview",
+    "playground",
+    "sources",
+    "tasks",
+    "topology"
+  ]
+}

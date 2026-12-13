@@ -7,7 +7,7 @@
  */
 
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { loginWithPassword } from "@/lib/auth-core";
+import { useAuth } from "@/auth/AuthContext";
 import { LoginShell } from "@/login/LoginShell";
 
 /** 只接受站内绝对路径：拒绝 `//host`、反斜杠变形、控制字符与 /login 自跳转 */
@@ -26,11 +26,12 @@ function safeReturnUrl(raw: string | null): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [params] = useSearchParams();
   const returnUrl = safeReturnUrl(params.get("returnUrl"));
 
   async function submit(account: string, password: string) {
-    await loginWithPassword(account, password);
+    await login(account, password);
     navigate(returnUrl, { replace: true });
   }
 

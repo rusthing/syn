@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "manifest": "node scripts/export-page-components.mjs syn",
+    "kit:check": "node scripts/frontend-kit.mjs check",
     "test": "vitest run"
   },
   "dependencies": {

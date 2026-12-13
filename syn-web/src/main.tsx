@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import "@/app-navigation";
 import "./styles.css";
 
 // 独立站根节点带上联邦作用域类：vite-plugin-scope-utilities 把 Tailwind 工具类

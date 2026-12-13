@@ -1,15 +1,13 @@
 /*!
  * rusthing-auth-core v1.3.0
  *
- * 七端共用的无 UI 认证内核。各仓库按原样复制本文件与 `sm3.ts`，不要各自改逻辑；
+ * 六端共用的无 UI 认证内核。各仓库按原样复制本文件与 `sm3.ts`，不要各自改逻辑；
  * 升级时整体替换，并同步修改上面的版本号。
- * syn 采用与 msg / alarm / dtw 相同的口径：AUTH_BASE 含 `/adm` 前缀，
- * 接口路径为 `${AUTH_BASE}/auth/login`。
  *
  * 约定：
  * 1. 是否需要登录由**构建期**的 `VITE_AUTH_MODE` 决定，缺省按 `required` 处理；
  *    `disabled` 只在开发环境使用，请求固定带 `X-User-Id: 0`（系统账号），不带令牌。
- * 2. 七端使用同一个 localStorage key，同一浏览器下登录态可以互相复用。
+ * 2. 六端使用同一个 localStorage key，同一浏览器下登录态可以互相复用。
  * 3. 登录/登出/过期广播的行为集中在这里，各端只负责登录页外观与路由承接。
  * 4. v1.2.0 起 Web 端认证走 adm 下发的 HttpOnly Cookie，本地不再存令牌；
  *    Unity / 移动 App 不走本模块，仍用登录 JSON 里的 token 发 Bearer。
@@ -46,10 +44,18 @@ export const DEV_USER_ID = "0";
  */
 const CREDENTIALS: RequestCredentials = "include";
 
-/** 认证接口前缀；由各端 `.env.*` 的 `VITE_AUTH_BASE` 指定 */
-export const AUTH_BASE = String(import.meta.env.VITE_AUTH_BASE ?? "")
+/**
+ * adm 网关服务前缀。
+ *
+ * 兼容历史上直接写到 `/adm` 的配置（如 `/adm-rs-svr/adm`）：这里统一去掉末尾
+ * `/adm`，下面的登录 / me / 登出再补 `/adm/auth/*`，避免双写。
+ */
+const rawAuthBase = String(import.meta.env.VITE_AUTH_BASE ?? "")
   .trim()
   .replace(/\/+$/, "");
+export const AUTH_BASE = /(^|\/)adm$/.test(rawAuthBase)
+  ? rawAuthBase.slice(0, -4).replace(/\/+$/, "")
+  : rawAuthBase;
 
 /**
  * 设备标识（v1.3.0）
@@ -89,7 +95,11 @@ export interface AuthSession {
   userId: string;
   name: string;
   nickName?: string;
+  /** 账号头像相对路径（`/oss-rs-svr/oss/file/preview/{refid}.{ext}`）；空表示没设 */
+  accountAvatar?: string;
   loginPswdDefault: boolean;
+  /** 当前账号是否已设置审核口令 */
+  auditPswdSet: boolean;
   loginLogId: string;
 }
 
@@ -101,7 +111,10 @@ const DEV_SESSION: AuthSession = {
   userId: DEV_USER_ID,
   name: "system",
   nickName: "系统账号",
+  accountAvatar: undefined,
   loginPswdDefault: false,
+  // 开发免登录没有真实账号，固定视为已设置，避免顶部一直挂着未设置提示。
+  auditPswdSet: true,
   loginLogId: "0",
 };
 
@@ -188,11 +201,9 @@ export function handleUnauthorized(): void {
 }
 
 /**
- * 请求头：登录后只带 Bearer；网关验签后自己注入 `X-User-Id`。
- *
- * 前端**不能**自带身份头——网关会无条件剥离并重写，带了也没用；而绕过网关
- * 直连服务时身份头必须由调用方显式提供，不能靠浏览器猜。
- * 免登录模式（仅 dev）仍固定带 `X-User-Id: 0`，方便不启网关时本地测试。
+ * 请求头：Web 端什么都不带（HttpOnly Cookie 自动附带，网关验签后注入
+ * `X-User-Id`）；仅 dev 免登录带 `X-User-Id: 0`。
+ * 前端不能自带身份头——网关会无条件剥离并重写。
  */
 export function authHeaders(): Record<string, string> {
   // Web 端由 adm 登录写入 HttpOnly Cookie，浏览器按同源策略自动带上；
@@ -233,7 +244,7 @@ export function notifySessionExpired(): void {
 export async function fetchMe<T>(): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${AUTH_BASE}/auth/me`, {
+    response = await fetch(`${AUTH_BASE}/adm/auth/me`, {
       credentials: CREDENTIALS,
       method: "GET",
       headers: { Accept: "application/json", ...authHeaders() },
@@ -291,7 +302,9 @@ interface LoginExtra {
   userId: number | string;
   name: string;
   nickName: string;
+  accountAvatar?: string;
   loginPswdDefault: boolean;
+  auditPswdSet: boolean;
   loginLogId: string;
   /** 服务端下发的设备标识（雪花 ID 的字符串形式） */
   deviceId?: string;
@@ -323,7 +336,7 @@ export async function loginWithPassword(account: string, password: string): Prom
   }
   let response: Response;
   try {
-    response = await fetch(`${AUTH_BASE}/auth/login`, {
+    response = await fetch(`${AUTH_BASE}/adm/auth/login`, {
       credentials: CREDENTIALS,
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -366,7 +379,9 @@ export async function loginWithPassword(account: string, password: string): Prom
     userId: String(payload.extra.userId),
     name: payload.extra.name,
     nickName: payload.extra.nickName,
+    accountAvatar: payload.extra.accountAvatar,
     loginPswdDefault: payload.extra.loginPswdDefault,
+    auditPswdSet: payload.extra.auditPswdSet,
     loginLogId: payload.extra.loginLogId,
   };
   saveSession(session);
@@ -381,7 +396,7 @@ export async function logoutRemote(): Promise<void> {
   }
   try {
     // Cookie 通道下前端没有令牌可判，始终请求服务端清会话 / 清 Cookie。
-    await fetch(`${AUTH_BASE}/auth/logout`, {
+    await fetch(`${AUTH_BASE}/adm/auth/logout`, {
       method: "POST",
       credentials: CREDENTIALS,
       headers: { ...authHeaders(), "Content-Type": "application/json" },

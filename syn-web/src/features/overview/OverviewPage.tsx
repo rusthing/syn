@@ -13,7 +13,8 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Panel, PanelHeader, PanelState, Skeleton } from "@/components/ui/Panel";
 import { PageHeader, StatCard } from "@/components/page";
-import { cn, percent } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { percent } from "@/lib/syn-utils";
 import { formatDateTime, formatTime } from "@/lib/time";
 import { useOverview } from "@/hooks/use-overview";
 import { useAllTasks } from "@/hooks/use-tasks";

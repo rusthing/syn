@@ -1,84 +1,94 @@
-import { useEffect } from "react";
+import { createElement, useEffect, useMemo } from "react";
+import { BrowserRouter, HashRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AppShell } from "@/components/layout/AppShell";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { RequireAuth, RequirePerm } from "@/auth/RequireAuth";
 import { ToastProvider } from "@/components/ui/Toast";
-import { AuthGate } from "@/auth/AuthGate";
+import { ConfirmProvider, ToastProvider as KitToastProvider } from "@/components/ui/overlay";
+import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
 import { subscribeDataMode } from "@/lib/api";
-import { OverviewPage } from "@/features/overview/OverviewPage";
-import { TasksPage } from "@/features/tasks/TasksPage";
-import { TopologyPage } from "@/features/topology/TopologyPage";
-import { SourcesPage } from "@/features/sources/SourcesPage";
-import { DatasourcesPage } from "@/features/datasources/DatasourcesPage";
-import { PlaygroundPage } from "@/features/playground/PlaygroundPage";
-import { DeliveriesPage } from "@/features/deliveries/DeliveriesPage";
-import { IdemPage } from "@/features/idem/IdemPage";
+import { PAGE_COMPONENTS, PAGE_PERMS, isRegisteredComponent } from "@/pages/registry";
+import { appConfig } from "@/app.config";
+import { isCrossShell } from "@/lib/shell";
+import { Badge, Button, EmptyState, PageHeader, Panel, Spinner } from "@/components/ui/primitives";
+import type { AdmMenuContract } from "@/lib/adm-contract";
 
-/**
- * 静态服务器不方便配 SPA 回退（`try_files $uri /syn-web/index.html`）时，
- * 用 `VITE_ROUTER=hash` 退化成 hash 路由，刷新不会 404。
- */
 const USE_HASH = import.meta.env.VITE_ROUTER === "hash";
-
-/**
- * 部署在子路径时（PUBLIC_BASE=/syn-web/），路由必须跟着挂同样的前缀。
- * hash 模式例外：react-router 会拿 basename 去匹配 hash 里的路径，带上去整页空白。
- */
 const BASENAME = USE_HASH ? "" : import.meta.env.BASE_URL.replace(/\/+$/, "");
-
 const Router = USE_HASH ? HashRouter : BrowserRouter;
 
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 5_000,
-      refetchOnWindowFocus: true,
-    },
-  },
+  defaultOptions: { queries: { retry: 1, staleTime: 10_000, refetchOnWindowFocus: false } },
 });
 
-/** 切换数据源后必须清缓存，否则演示数据会混进实时视图 */
 export function DataModeBridge() {
   const client = useQueryClient();
-  useEffect(
-    () =>
-      subscribeDataMode(() => {
-        client.clear();
-      }),
-    [client],
-  );
+  useEffect(() => subscribeDataMode(() => client.clear()), [client]);
   return null;
 }
 
-/**
- * 路由表本身与「Router 用哪种、挂在哪」无关，单独导出给联邦入口复用：
- * 独立访问用 BrowserRouter/HashRouter，嵌进 uiam 时用 MemoryRouter，
- * 两边只维护这一份页面清单。
- */
+function UnregisteredPage({ menu }: { menu: AdmMenuContract }) {
+  return (
+    <div>
+      <PageHeader title={menu.name} subtitle="这个页面暂时还打不开。" actions={<Badge tone="warn">未登记页面</Badge>} />
+      <Panel title="页面暂不可用" description="请联系管理员核对菜单组件配置，或升级前端版本。">
+        <Link to="/" className="text-accent">回到同步总览</Link>
+      </Panel>
+    </div>
+  );
+}
+
+function Pending() {
+  return <div className="flex flex-col items-center gap-3 py-16"><Spinner /><p className="text-[12.5px] text-muted">正在加载账号菜单与权限…</p></div>;
+}
+
 export function AppRoutes() {
+  const { authz, authzLoading, authzError, refreshAuthz } = useAuth();
+  const menuRoutes = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(authz?.menus ?? [])]
+      .sort((a, b) => a.treeCode.localeCompare(b.treeCode) || a.id.localeCompare(b.id))
+      .flatMap((menu) => {
+        if (!menu.component || menu.linkType !== 1 || menu.enabled === false || isCrossShell(menu)) return [];
+        const path = menu.path.startsWith("/") ? menu.path.slice(1) : menu.path;
+        if (!path || seen.has(path)) return [];
+        seen.add(path);
+        return [{ path, menu }];
+      });
+  }, [authz?.menus]);
+
+  const rootMenu = (authz?.menus ?? []).find((m) => m.path === "/" && m.component && m.enabled !== false && !isCrossShell(m));
+  const defaultPath = menuRoutes.filter(({ menu }) => isRegisteredComponent(menu.component)).map(({ menu }) => menu.path).find(Boolean);
+  const pending = authzLoading && !authz;
+  const failed = Boolean(authzError) && !authz;
+
+  const renderMenu = (menu: AdmMenuContract) => {
+    const component = menu.component ? PAGE_COMPONENTS[menu.component] : undefined;
+    if (!component) return <UnregisteredPage menu={menu} />;
+    const page = createElement(component);
+    const perm = menu.component ? PAGE_PERMS[menu.component] : undefined;
+    return perm ? <RequirePerm perm={perm}>{page}</RequirePerm> : page;
+  };
+
+  const index = pending ? <Pending /> : failed ? (
+    <EmptyState title="账号权限加载失败" description={authzError ?? "请重试或重新登录"} action={<Button variant="secondary" onClick={() => void refreshAuthz()}>重新加载</Button>} />
+  ) : rootMenu && appConfig.renderRootMenu ? renderMenu(rootMenu) : defaultPath ? <Navigate to={defaultPath} replace /> : (
+    <EmptyState title="没有可见菜单" description="当前账号还没有可用的菜单，请联系管理员开通。" />
+  );
+
   return (
     <Routes>
-      {/* 登录页放在登录门之外；主控制台统一走 adm 会话保护 */}
-      <Route path="login" element={<LoginPage />} />
-      <Route
-        element={
-          <AuthGate>
-            <AppShell />
-          </AuthGate>
-        }
-      >
-        <Route index element={<OverviewPage />} />
-        <Route path="topology" element={<TopologyPage />} />
-        <Route path="tasks" element={<TasksPage />} />
-        <Route path="sources" element={<SourcesPage />} />
-        <Route path="datasources" element={<DatasourcesPage />} />
-        <Route path="playground" element={<PlaygroundPage />} />
-        <Route path="deliveries" element={<DeliveriesPage />} />
-        <Route path="idem" element={<IdemPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route index element={index} />
+        <Route path="profile" element={<ProfilePage />} />
+        {menuRoutes.map(({ path, menu }) => <Route key={menu.id} path={path} element={renderMenu(menu)} />)}
+        <Route path="*" element={pending ? <Pending /> : failed ? <Pending /> : <NotFoundPage />} />
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
@@ -86,12 +96,11 @@ export function AppRoutes() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
+      <KitToastProvider><ConfirmProvider><ToastProvider>
         <Router basename={BASENAME || undefined}>
-          <DataModeBridge />
-          <AppRoutes />
+          <AuthProvider><DataModeBridge /><AppRoutes /></AuthProvider>
         </Router>
-      </ToastProvider>
+      </ToastProvider></ConfirmProvider></KitToastProvider>
     </QueryClientProvider>
   );
 }
