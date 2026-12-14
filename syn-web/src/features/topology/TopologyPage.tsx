@@ -678,6 +678,7 @@ export function TopologyPage() {
         title={`删除${removingTitle(removing)}？`}
         description={removingDescription(removing)}
         confirmText="删除"
+        audit
         loading={removeSource.isPending || removeDatasource.isPending || removeTask.isPending}
         onCancel={() => setRemoving(null)}
         onConfirm={confirmRemove}

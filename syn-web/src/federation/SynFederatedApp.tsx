@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { AppRoutes, DataModeBridge } from "@/App";
 import "@/app-navigation";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { useScopedAppMenus } from "@/components/layout/use-shell-apps";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider, ToastProvider as KitToastProvider } from "@/components/ui/overlay";
 import { markFederated } from "@/lib/shell";
@@ -27,7 +28,8 @@ const queryClient = new QueryClient({
 function RouteReporter({ onRoute }: { onRoute?: SynFederatedProps["onRoute"] }) {
   const { pathname } = useLocation();
   const { authz } = useAuth();
-  const title = titleOfPath(pathname, authz?.menus ?? []);
+  const { menus: scopedMenus } = useScopedAppMenus(authz?.menus, authz?.ephemeral === true);
+  const title = titleOfPath(pathname, scopedMenus);
   useEffect(() => {
     if (pathname !== "/login") onRoute?.(pathname, title);
   }, [pathname, title, onRoute]);

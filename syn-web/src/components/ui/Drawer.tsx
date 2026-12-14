@@ -5,6 +5,7 @@ import { overlayPortalTarget } from "@/components/ui/portal";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./Button";
+import { AuditPasswordField, verifyAuditPassword } from "@/components/ui/audit-password";
 
 /** 窗体尺寸在 localStorage 的键；拖拽结果跨会话保留 */
 const SIZE_KEY = "syn.modal-size";
@@ -296,6 +297,8 @@ export interface ConfirmDialogProps {
   confirmText?: string;
   tone?: "danger" | "primary";
   loading?: boolean;
+  /** 高危删除：先校验审核口令，通过后才执行 onConfirm。 */
+  audit?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -307,26 +310,75 @@ export function ConfirmDialog({
   confirmText = "确认",
   tone = "danger",
   loading,
+  audit = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   useBodyScrollLock(open);
   const dialogRef = useDialogFocus(open);
+  const [password, setPassword] = useState("");
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const sessionRef = useRef(0);
+
+  useEffect(() => {
+    // 每次打开/关闭都开启新会话；旧审核请求即使晚到，也不能作用于重新打开的另一条记录。
+    sessionRef.current += 1;
+    if (open) {
+      setPassword("");
+      setAuditError(null);
+      setVerifying(false);
+    }
+    return () => {
+      // 路由切换可能直接卸载整个页面，open 不会再渲染成 false；卸载同样使旧请求失效。
+      sessionRef.current += 1;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
+      // 审核/删除请求进行中不能关闭：否则异步校验成功后仍可能对已关闭的弹窗执行删除。
+      if (event.key === "Escape" && !verifying && !loading) onCancel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onCancel]);
+  }, [open, onCancel, verifying, loading]);
 
   if (!open) return null;
 
+  const cancel = () => {
+    if (!verifying && !loading) onCancel();
+  };
+
+  const submit = async () => {
+    if (loading || verifying) return;
+    if (!audit) {
+      onConfirm();
+      return;
+    }
+    const session = sessionRef.current;
+    setVerifying(true);
+    setAuditError(null);
+    try {
+      await verifyAuditPassword(password);
+      // 父级可能在校验途中关闭或切换到另一条记录；过期结果不能继续执行删除。
+      if (!openRef.current || session !== sessionRef.current) return;
+      onConfirm();
+    } catch (error) {
+      if (openRef.current && session === sessionRef.current) {
+        setAuditError(error instanceof Error ? error.message : "审核口令校验失败");
+      }
+    } finally {
+      if (openRef.current && session === sessionRef.current) setVerifying(false);
+    }
+  };
+
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
-      <div className="absolute inset-0 animate-fade bg-ink/30" onClick={onCancel} aria-hidden />
+      <div className="absolute inset-0 animate-fade bg-ink/30" onClick={cancel} aria-hidden />
       <div
         ref={dialogRef}
         role="alertdialog"
@@ -339,24 +391,39 @@ export function ConfirmDialog({
         {description && (
           <div className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">{description}</div>
         )}
+        {audit ? (
+          <div className="mt-4">
+            <AuditPasswordField
+              value={password}
+              onChange={(value) => {
+                setPassword(value);
+                if (auditError) setAuditError(null);
+              }}
+              error={auditError ?? undefined}
+              disabled={verifying || loading}
+              autoFocus
+            />
+          </div>
+        ) : null}
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
-            onClick={onCancel}
-            className="h-9 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-soft hover:bg-sunken"
+            onClick={cancel}
+            disabled={verifying || loading}
+            className="h-9 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-soft hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50"
           >
             取消
           </button>
           <button
             type="button"
-            disabled={loading}
-            onClick={onConfirm}
+            disabled={loading || verifying || (audit && !password.trim())}
+            onClick={() => void submit()}
             className={cn(
               "h-9 rounded-lg px-3 text-[13px] font-medium text-on-accent disabled:opacity-50",
               tone === "danger" ? "bg-danger hover:brightness-95" : "bg-accent hover:bg-accent-strong",
             )}
           >
-            {loading ? "处理中…" : confirmText}
+            {verifying ? "校验中…" : loading ? "处理中…" : confirmText}
           </button>
         </div>
       </div>

@@ -375,6 +375,7 @@ export function TasksPage() {
           </>
         }
         confirmText="删除"
+        audit
         loading={remove.isPending}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {

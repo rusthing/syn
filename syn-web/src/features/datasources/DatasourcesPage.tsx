@@ -247,6 +247,7 @@ export function DatasourcesPage() {
         title={`删除数据源 ${removing?.code ?? ""}？`}
         description="会连同连接配置一起删除。引用它的数据抽取和任务需要另行修改；只想暂停请关掉「启用」。"
         confirmText="删除"
+        audit
         loading={remove.isPending}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {

@@ -6,6 +6,7 @@ import { RequireAuth, RequirePerm } from "@/auth/RequireAuth";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider, ToastProvider as KitToastProvider } from "@/components/ui/overlay";
 import { AppShell } from "@/components/layout/AppShell";
+import { useScopedAppMenus } from "@/components/layout/use-shell-apps";
 import { LoginPage } from "@/pages/LoginPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -47,9 +48,15 @@ function Pending() {
 
 export function AppRoutes() {
   const { authz, authzLoading, authzError, refreshAuthz } = useAuth();
+  const {
+    menus: scopedMenus,
+    pending: appsPending,
+    error: appsError,
+    retry: retryApps,
+  } = useScopedAppMenus(authz?.menus, authz?.ephemeral === true);
   const menuRoutes = useMemo(() => {
     const seen = new Set<string>();
-    return [...(authz?.menus ?? [])]
+    return [...(scopedMenus)]
       .sort((a, b) => a.treeCode.localeCompare(b.treeCode) || a.id.localeCompare(b.id))
       .flatMap((menu) => {
         if (!menu.component || menu.linkType !== 1 || menu.enabled === false || isCrossShell(menu)) return [];
@@ -58,12 +65,14 @@ export function AppRoutes() {
         seen.add(path);
         return [{ path, menu }];
       });
-  }, [authz?.menus]);
+  }, [scopedMenus]);
 
-  const rootMenu = (authz?.menus ?? []).find((m) => m.path === "/" && m.component && m.enabled !== false && !isCrossShell(m));
+  const rootMenu = (scopedMenus).find((m) => m.path === "/" && m.component && m.enabled !== false && !isCrossShell(m));
   const defaultPath = menuRoutes.filter(({ menu }) => isRegisteredComponent(menu.component)).map(({ menu }) => menu.path).find(Boolean);
-  const pending = authzLoading && !authz;
-  const failed = Boolean(authzError) && !authz;
+  const pending = (authzLoading && !authz) || appsPending;
+  const failed = (Boolean(authzError) && !authz) || Boolean(appsError);
+  const scopeErrorMessage = appsError instanceof Error ? appsError.message : authzError;
+  const retryScope = () => { if (appsError) retryApps(); else void refreshAuthz(); };
 
   const renderMenu = (menu: AdmMenuContract) => {
     const component = menu.component ? PAGE_COMPONENTS[menu.component] : undefined;
@@ -74,11 +83,15 @@ export function AppRoutes() {
   };
 
   const index = pending ? <Pending /> : failed ? (
-    <EmptyState title="账号权限加载失败" description={authzError ?? "请重试或重新登录"} action={<Button variant="secondary" onClick={() => void refreshAuthz()}>重新加载</Button>} />
+    <EmptyState title="账号权限加载失败" description={scopeErrorMessage ?? "请重试或重新登录"} action={<Button variant="secondary" onClick={retryScope}>重新加载</Button>} />
   ) : rootMenu && appConfig.renderRootMenu ? renderMenu(rootMenu) : defaultPath ? <Navigate to={defaultPath} replace /> : (
     <EmptyState title="没有可见菜单" description="当前账号还没有可用的菜单，请联系管理员开通。" />
   );
 
+
+  // 目录未就绪/失败时，静态业务路由和权限门也不能抢先渲染。
+  if (appsPending) return <Pending />;
+  if (appsError) return index;
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -86,7 +99,7 @@ export function AppRoutes() {
         <Route index element={index} />
         <Route path="profile" element={<ProfilePage />} />
         {menuRoutes.map(({ path, menu }) => <Route key={menu.id} path={path} element={renderMenu(menu)} />)}
-        <Route path="*" element={pending ? <Pending /> : failed ? <Pending /> : <NotFoundPage />} />
+        <Route path="*" element={pending ? <Pending /> : failed ? index : <NotFoundPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -537,6 +537,7 @@ export function RemoveSourceDialog({
       title={`删除数据抽取 ${source?.topic ?? ""}？`}
       description="配置和进度会一起删除。已投递到下游的数据不受影响；用同名重建会从头开始。"
       confirmText="删除"
+      audit
       loading={remove.isPending}
       onCancel={onClose}
       onConfirm={() => {
