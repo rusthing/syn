@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { EmptyRow, TableShell, Td, Th } from "@/components/table";
+import { TableShell, Td, Th } from "@/components/table";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/time";
@@ -77,21 +77,21 @@ export function DatasourcesPage() {
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <StatCard
           label="数据源总数"
-          value={list.length}
-          suffix={`/ ${enabled} 启用`}
+          value={error && !data ? "—" : list.length}
+          suffix={error && !data ? "加载失败" : `/ ${enabled} 启用`}
           icon={<DatabaseZap className="size-4" />}
           footer="数据抽取与 db 投递都按 code 引用"
         />
         <StatCard
           label="启用中"
-          value={enabled}
+          value={error && !data ? "—" : enabled}
           suffix="个"
           accent="success"
           footer="停用后仍保留配置，不会被引用"
         />
         <StatCard
           label="连接池上限合计"
-          value={connTotal}
+          value={error && !data ? "—" : connTotal}
           suffix="连接"
           footer="所有数据源 maxConnections 之和"
         />
@@ -99,23 +99,6 @@ export function DatasourcesPage() {
 
       <div className="flex min-h-0 flex-1 flex-col">
       <Panel className="flex min-h-0 flex-1 flex-col">
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-11 w-full" />
-            ))}
-          </div>
-        ) : error ? (
-          <PanelState
-            title="加载失败"
-            description={(error as Error).message}
-            action={
-              <Button size="sm" variant="secondary" onClick={() => void refetch()}>
-                重试
-              </Button>
-            }
-          />
-        ) : (
           <TableShell
             pageKey="datasources"
             minWidth={1040}
@@ -148,10 +131,33 @@ export function DatasourcesPage() {
               </tr>
             </thead>
             <tbody>
-              {list.length === 0 && (
-                <EmptyRow colSpan={8}>还没有数据源。点右上角「新增数据源」建一个。</EmptyRow>
-              )}
-              {list.map((d) => (
+              {isLoading || error || list.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="border-b border-line px-3 py-2">
+                    <div className="flex min-h-[240px] items-center justify-center">
+                      {isLoading ? (
+                        <div className="w-full space-y-2 p-3">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <Skeleton key={i} className="h-11 w-full" />
+                          ))}
+                        </div>
+                      ) : error ? (
+                        <PanelState
+                          title="数据源加载失败"
+                          description={(error as Error).message}
+                          action={
+                            <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+                              重试
+                            </Button>
+                          }
+                        />
+                      ) : (
+                        <span className="text-[12px] text-muted">还没有数据源。点右上角「新增数据源」建一个。</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ) : list.map((d) => (
                 <tr
                   key={d.id}
                   className={cn(
@@ -226,7 +232,6 @@ export function DatasourcesPage() {
               ))}
             </tbody>
           </TableShell>
-        )}
       </Panel>
 
       <p className="mt-2 flex shrink-0 items-start gap-1.5 px-1 text-[11px] leading-relaxed text-muted">
