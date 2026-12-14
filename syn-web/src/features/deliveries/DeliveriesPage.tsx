@@ -5,7 +5,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
 import { PageHeader } from "@/components/page";
-import { EmptyRow, TableFoot, TableShell, Td, Th } from "@/components/table";
+import { TableFoot, TableShell, Td, Th } from "@/components/table";
 import { cn } from "@/lib/utils";
 import { formatCompact, formatDuration } from "@/lib/time";
 import type { Delivery, Verdict } from "@/lib/api/types";
@@ -133,31 +133,14 @@ export function DeliveriesPage() {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-9 w-full" />
-            ))}
-          </div>
-        ) : error ? (
-          <PanelState
-            title="加载失败"
-            description={(error as Error).message}
-            action={
-              <Button size="sm" onClick={() => void refetch()}>
-                重试
-              </Button>
-            }
-          />
-        ) : (
-          <TableShell
-            pageKey="deliveries"
-            minWidth={960}
-            total={total}
-            onRefresh={() => void refetch()}
-            refreshing={isFetching}
-            columns={COLUMNS}
-          >
+        <TableShell
+          pageKey="deliveries"
+          minWidth={960}
+          total={total}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching}
+          columns={COLUMNS}
+        >
             <thead>
               <tr>
                 <Th sticky sortKey="task_name" sort={sort} onSort={handleSort} className="w-[132px]">
@@ -193,8 +176,33 @@ export function DeliveriesPage() {
               </tr>
             </thead>
             <tbody>
-              {(data?.list ?? []).length === 0 && <EmptyRow colSpan={10}>没有符合条件的投递记录。</EmptyRow>}
-              {(data?.list ?? []).map((d) => (
+              {isLoading || error || (data?.list ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="border-b border-line px-3 py-2">
+                    <div className="flex min-h-[240px] items-center justify-center">
+                      {isLoading ? (
+                        <div className="w-full space-y-2 p-3">
+                          {Array.from({ length: 6 }).map((_, i) => (
+                            <Skeleton key={i} className="h-9 w-full" />
+                          ))}
+                        </div>
+                      ) : error ? (
+                        <PanelState
+                          title="投递记录加载失败"
+                          description={(error as Error).message}
+                          action={
+                            <Button size="sm" onClick={() => void refetch()}>
+                              重试
+                            </Button>
+                          }
+                        />
+                      ) : (
+                        <span className="text-[12px] text-muted">没有符合条件的投递记录。</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ) : (data?.list ?? []).map((d) => (
                 <tr key={`${d.source}-${d.id}`} className="hover:bg-sunken/50">
                   <Td sticky mono className="text-[11px]">
                     {d.task_name || "—"}
@@ -266,7 +274,6 @@ export function DeliveriesPage() {
               </TableFoot>
             </tfoot>
           </TableShell>
-        )}
       </Panel>
 
       <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">

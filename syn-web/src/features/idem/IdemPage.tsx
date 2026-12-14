@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
 import { PageHeader } from "@/components/page";
-import { EmptyRow, TableShell, Td, Th } from "@/components/table";
+import { TableShell, Td, Th } from "@/components/table";
 import { formatCompact, formatRelative } from "@/lib/time";
 import { useIdem } from "@/hooks/use-idem";
 import { useDebounced } from "@/hooks/use-debounce";
@@ -80,31 +80,14 @@ export function IdemPage() {
           )}
         </div>
 
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-9 w-full" />
-            ))}
-          </div>
-        ) : error ? (
-          <PanelState
-            title="加载失败"
-            description={(error as Error).message}
-            action={
-              <Button size="sm" onClick={() => void refetch()}>
-                重试
-              </Button>
-            }
-          />
-        ) : (
-          <TableShell
-            pageKey="idem"
-            minWidth={820}
-            total={data?.total ?? 0}
-            onRefresh={() => void refetch()}
-            refreshing={isFetching}
-            columns={COLUMNS}
-          >
+        <TableShell
+          pageKey="idem"
+          minWidth={820}
+          total={data?.total ?? 0}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching}
+          columns={COLUMNS}
+        >
             <thead>
               <tr>
                 <Th sticky sortKey="task_id" sort={sort} onSort={handleSort} className="w-[150px]">
@@ -128,8 +111,33 @@ export function IdemPage() {
               </tr>
             </thead>
             <tbody>
-              {list.length === 0 && <EmptyRow colSpan={6}>还没有幂等记录。台账在第一次成功投递后开始积累。</EmptyRow>}
-              {list.map((record) => (
+              {isLoading || error || list.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="border-b border-line px-3 py-2">
+                    <div className="flex min-h-[240px] items-center justify-center">
+                      {isLoading ? (
+                        <div className="w-full space-y-2 p-3">
+                          {Array.from({ length: 6 }).map((_, i) => (
+                            <Skeleton key={i} className="h-9 w-full" />
+                          ))}
+                        </div>
+                      ) : error ? (
+                        <PanelState
+                          title="幂等台账加载失败"
+                          description={(error as Error).message}
+                          action={
+                            <Button size="sm" onClick={() => void refetch()}>
+                              重试
+                            </Button>
+                          }
+                        />
+                      ) : (
+                        <span className="text-[12px] text-muted">还没有幂等记录。台账在第一次成功投递后开始积累。</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ) : list.map((record) => (
                 <tr key={record.id} className="hover:bg-sunken/50">
                   <Td sticky mono className="text-[11px]">
                     {record.task_name}
@@ -160,7 +168,6 @@ export function IdemPage() {
               ))}
             </tbody>
           </TableShell>
-        )}
       </Panel>
 
       <div className="mt-3 flex shrink-0 items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2.5">

@@ -8,7 +8,7 @@ import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
 import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { EmptyRow, TableShell, Td, Th } from "@/components/table";
+import { TableShell, Td, Th } from "@/components/table";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/syn-utils";
@@ -186,31 +186,14 @@ export function TasksPage() {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-11 w-full" />
-            ))}
-          </div>
-        ) : error ? (
-          <PanelState
-            title="加载失败"
-            description={(error as Error).message}
-            action={
-              <Button size="sm" variant="secondary" onClick={() => void refetch()}>
-                重试
-              </Button>
-            }
-          />
-        ) : (
-          <TableShell
-            pageKey="tasks"
-            minWidth={900}
-            total={data?.total ?? 0}
-            onRefresh={() => void refetch()}
-            refreshing={isFetching}
-            columns={COLUMNS}
-          >
+        <TableShell
+          pageKey="tasks"
+          minWidth={900}
+          total={data?.total ?? 0}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching}
+          columns={COLUMNS}
+        >
             <thead>
               <tr>
                 <Th sticky sortKey="name" sort={sort} onSort={handleSort} className="w-[240px]">
@@ -242,10 +225,33 @@ export function TasksPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && (
-                <EmptyRow colSpan={10}>没有符合条件的任务。换个筛选，或新建一个。</EmptyRow>
-              )}
-              {rows.map((task) => {
+              {isLoading || error || rows.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="border-b border-line px-3 py-2">
+                    <div className="flex min-h-[240px] items-center justify-center">
+                      {isLoading ? (
+                        <div className="w-full space-y-2 p-3">
+                          {Array.from({ length: 4 }).map((_, i) => (
+                            <Skeleton key={i} className="h-11 w-full" />
+                          ))}
+                        </div>
+                      ) : error ? (
+                        <PanelState
+                          title="任务加载失败"
+                          description={(error as Error).message}
+                          action={
+                            <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+                              重试
+                            </Button>
+                          }
+                        />
+                      ) : (
+                        <span className="text-[12px] text-muted">没有符合条件的任务。换个筛选，或新建一个。</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ) : rows.map((task) => {
                 const bad = task.stats.fatal + task.stats.retriable;
                 const badRate = percent(bad, task.stats.total || 1);
                 return (
@@ -347,7 +353,6 @@ export function TasksPage() {
               })}
             </tbody>
           </TableShell>
-        )}
       </Panel>
 
       <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">
