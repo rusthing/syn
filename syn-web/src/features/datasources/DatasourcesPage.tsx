@@ -30,7 +30,7 @@ const COLUMNS = [
   { key: "remark", label: "备注" },
   { key: "update", label: "更新时间" },
   { key: "enabled", label: "启用" },
-  { key: "ops", label: "操作" },
+  { key: "ops", label: "操作", actions: true },
 ];
 
 export function DatasourcesPage() {
@@ -122,7 +122,7 @@ export function DatasourcesPage() {
                 <Th sortKey="update_ms" sort={sort} onSort={handleSort} className="w-[110px]">
                   更新时间
                 </Th>
-                <Th align="center" stickyRight stickyRightOffset={96} className="w-[76px]">
+                <Th align="center" stickyRight stickyRightOffset="var(--table-actions-w, 96px)" className="w-[76px]">
                   启用
                 </Th>
                 <Th align="right" stickyRight className="w-[96px]">
@@ -195,7 +195,7 @@ export function DatasourcesPage() {
                       {d.update_ms ? formatRelative(d.update_ms) : "—"}
                     </span>
                   </Td>
-                  <Td align="center" stickyRight stickyRightOffset={96}>
+                  <Td align="center" stickyRight stickyRightOffset="var(--table-actions-w, 96px)">
                     <Switch
                       checked={d.enabled}
                       size="sm"

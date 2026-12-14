@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useLayoutEffect,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -52,6 +53,22 @@ const DENSITY_CYCLE: Density[] = ["default", "middle", "compact"];
 export interface TableColumn {
   key: string;
   label: string;
+  /** 最右侧操作列：供相邻固定列测量实际偏移，隐藏时宽度归零 */
+  actions?: boolean;
+}
+
+/** 占位行的 colSpan 已包含自动序号列；隐藏业务列时同步收回对应跨度。 */
+export function visibleColSpan(
+  colSpan: number,
+  hiddenIndex: ReadonlySet<number>,
+  spanIncludesSeq: boolean,
+) {
+  let hiddenInSpan = 0;
+  hiddenIndex.forEach((index) => {
+    // 含序号时，业务列 index 位于第 index+1 个位置。
+    if (index + (spanIncludesSeq ? 1 : 0) < colSpan) hiddenInSpan += 1;
+  });
+  return Math.max(1, colSpan - hiddenInSpan);
 }
 
 /* ------------------------------------------------------------ 工具条 */
@@ -205,6 +222,7 @@ export function TableShell({
   const [panel, setPanel] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const dragRef = useRef<{ index: number; startX: number; startWidth: number } | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const hiddenIndex = useMemo(() => {
     const set = new Set<number>();
@@ -293,9 +311,12 @@ export function TableShell({
     Children.map(cells, (cell, index) => {
       const decorated = header ? decorateHead(cell, index) : cell;
       if (!isValidElement(decorated)) return decorated;
-      if (!hiddenIndex.has(index)) return decorated;
       const element = decorated as ReactElement<{ className?: string }>;
-      return cloneElement(element, { className: cn(element.props.className, "hidden") });
+      const marked = columns?.[index]?.actions
+        ? cloneElement(element, { className: cn(element.props.className, "table-actions-cell") })
+        : element;
+      if (!hiddenIndex.has(index)) return marked;
+      return cloneElement(marked, { className: cn(marked.props.className, "hidden") });
     });
 
   let rowNo = 0;
@@ -327,7 +348,19 @@ export function TableShell({
           const isPlaceholder = Children.toArray(tr.props.children).some(
             (cell) => isValidElement(cell) && (cell.props as { colSpan?: number }).colSpan !== undefined,
           );
-          if (isPlaceholder) return row;
+          if (isPlaceholder) {
+            // 只收缩独占一行的状态单元格；一行中还有其他单元格时不猜测其跨列起点。
+            if (Children.count(tr.props.children) !== 1) return row;
+            const cells = Children.map(tr.props.children, (cell) => {
+              if (!isValidElement(cell)) return cell;
+              const props = cell.props as { colSpan?: number };
+              if (props.colSpan === undefined) return cell;
+              return cloneElement(cell as ReactElement<{ colSpan?: number }>, {
+                colSpan: visibleColSpan(props.colSpan, hiddenIndex, true),
+              });
+            });
+            return cloneElement(tr, { children: cells });
+          }
           rowNo += 1;
           const cells = wrapCells(tr.props.children, false);
           return cloneElement(tr, { children: seq ? [<SeqTd key="__seq" n={rowNo} />, cells] : cells });
@@ -336,16 +369,26 @@ export function TableShell({
     }
 
     if (section.type === "tfoot") {
-      // 表尾（分页条）跨满整行：序号列多了一格，colSpan 跟着 +1 并补一个空格占位
       return cloneElement(element, {
         children: Children.map(element.props.children, (row) => {
-          if (!isValidElement(row) || row.type !== "tr") return row;
+          if (!isValidElement(row)) return row;
+          // TableFoot 自身就是 <tr>，单个单元格同时覆盖序号与业务列。
+          if (row.type === TableFoot) {
+            const footer = row as ReactElement<{ colSpan: number }>;
+            return cloneElement(footer, {
+              colSpan: visibleColSpan(footer.props.colSpan + (seq ? 1 : 0), hiddenIndex, seq),
+            });
+          }
+          if (row.type !== "tr") return row;
+          // 原生 tr 写法保留独立序号格，业务 colSpan 不重复加一。
           const tr = row as ReactElement<{ children?: ReactNode }>;
           const cells = Children.map(tr.props.children, (cell) => {
-            if (!isValidElement(cell) || !seq) return cell;
+            if (!isValidElement(cell)) return cell;
             const props = (cell.props as { colSpan?: number });
             if (props.colSpan === undefined) return cell;
-            return cloneElement(cell as ReactElement<{ colSpan?: number }>, { colSpan: props.colSpan + 1 });
+            return cloneElement(cell as ReactElement<{ colSpan?: number }>, {
+              colSpan: visibleColSpan(props.colSpan, hiddenIndex, false),
+            });
           });
           return cloneElement(tr, {
             children: seq ? [<td key="__seq" className="col-seq border-t border-line bg-sunken/40" />, cells] : cells,
@@ -358,6 +401,22 @@ export function TableShell({
   });
 
   const columnsWidths = Array.from({ length: Math.max(colCount, 1) });
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    const head = scroll?.querySelector<HTMLElement>("thead th.table-actions-cell");
+    const sync = () => {
+      const width = head && getComputedStyle(head).display !== "none"
+        ? Math.round(head.getBoundingClientRect().width)
+        : 0;
+      scroll?.style.setProperty("--table-actions-w", `${width}px`);
+    };
+    sync();
+    if (!head || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, [body, hiddenIndex, columns]);
 
   return (
     <div
@@ -425,6 +484,7 @@ export function TableShell({
       )}
 
       <div
+        ref={scrollRef}
         className={cn(
           "spec-scroll min-w-0 overflow-auto",
           fill ? "min-h-0 flex-1" : "max-h-[70vh]",
@@ -435,7 +495,7 @@ export function TableShell({
           {pageKey && (
             <colgroup>
               {seq && <col style={{ width: 56 }} />}
-              {columnsWidths.map((_, index) => (
+              {columnsWidths.map((_, index) => hiddenIndex.has(index) ? null : (
                 <col key={index} style={widths[index] ? { width: widths[index] } : undefined} />
               ))}
             </colgroup>
@@ -464,7 +524,7 @@ export function Th({
   align?: "left" | "right" | "center";
   sticky?: boolean;
   stickyRight?: boolean;
-  stickyRightOffset?: number;
+  stickyRightOffset?: number | string;
   sortKey?: string;
   sort?: { key: string; dir: "asc" | "desc" } | null;
   onSort?: (key: string) => void;
@@ -517,8 +577,8 @@ export function Td({
   mono?: boolean;
   sticky?: boolean;
   stickyRight?: boolean;
-  /** 右侧固定列的偏移（px）：开关列用它让开最右侧的操作列 */
-  stickyRightOffset?: number;
+  /** 右侧固定列的偏移：开关列用它让开最右侧的操作列 */
+  stickyRightOffset?: number | string;
 }) {
   return (
     <td

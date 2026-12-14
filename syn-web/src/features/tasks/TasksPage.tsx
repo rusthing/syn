@@ -31,7 +31,7 @@ const COLUMNS = [
   { key: "fail", label: "失败率" },
   { key: "last", label: "最近命中" },
   { key: "enabled", label: "启用" },
-  { key: "ops", label: "操作" },
+  { key: "ops", label: "操作", actions: true },
 ];
 
 export function TasksPage() {
@@ -216,7 +216,7 @@ export function TasksPage() {
                 <Th sortKey="last" sort={sort} onSort={handleSort} className="w-[86px]">
                   最近命中
                 </Th>
-                <Th align="center" stickyRight stickyRightOffset={132} className="w-[76px]">
+                <Th align="center" stickyRight stickyRightOffset="var(--table-actions-w, 132px)" className="w-[76px]">
                   启用
                 </Th>
                 <Th align="right" stickyRight className="w-[132px]">
@@ -309,7 +309,7 @@ export function TasksPage() {
                         {task.stats.last_hit_ms ? formatRelative(task.stats.last_hit_ms) : "—"}
                       </span>
                     </Td>
-                    <Td align="center" stickyRight stickyRightOffset={132}>
+                    <Td align="center" stickyRight stickyRightOffset="var(--table-actions-w, 132px)">
                       <Switch
                         checked={task.enabled}
                         size="sm"
