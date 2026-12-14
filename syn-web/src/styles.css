@@ -298,11 +298,11 @@
     background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
   }
 
-  /* 列宽手柄：探在列右缘，吃掉 6px 命中区 */
+  /* 列宽手柄：完整放在当前表头内，避免探出部分被相邻 sticky 表头覆盖 */
   .spec-table thead th .col-resizer {
     position: absolute;
     top: 0;
-    right: -3px;
+    right: 0;
     z-index: 9;
     height: 100%;
     width: 7px;
