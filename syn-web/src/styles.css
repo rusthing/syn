@@ -294,6 +294,20 @@
     z-index: 7;
   }
 
+  /* 窄容器无法同时容纳左右固定组时，左固定列退回普通横向滚动，避免遮住业务列。 */
+  .spec-scroll[data-compact-pins] .spec-table .col-seq,
+  .spec-scroll[data-compact-pins] .spec-table .col-sticky:not(.col-sticky-right):not(.col-sticky-right-offset) {
+    position: static;
+    box-shadow: none;
+  }
+
+  .spec-scroll[data-compact-pins] .spec-table thead .col-seq,
+  .spec-scroll[data-compact-pins] .spec-table thead .col-sticky:not(.col-sticky-right):not(.col-sticky-right-offset) {
+    position: sticky;
+    top: 0;
+    left: auto;
+  }
+
   .spec-table tbody tr:hover > .col-seq {
     background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
   }

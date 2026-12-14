@@ -291,7 +291,11 @@ export function TableShell({
             aria-orientation="vertical"
             aria-label={`调整第 ${index + 1} 列宽度`}
             className="col-resizer"
-            onPointerDown={(event) => beginDrag(index, event)}
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              beginDrag(index, event);
+            }}
             onDoubleClick={(event) => {
               event.stopPropagation();
               setWidths((current) => {
@@ -300,7 +304,6 @@ export function TableShell({
                 return next;
               });
             }}
-            onClick={(event) => event.stopPropagation()}
           />
         </>
       ),
@@ -410,11 +413,25 @@ export function TableShell({
         ? Math.round(head.getBoundingClientRect().width)
         : 0;
       scroll?.style.setProperty("--table-actions-w", `${width}px`);
+      const pinnedWidth = (selector: string) => {
+        const cells = new Set(scroll?.querySelectorAll<HTMLElement>(selector));
+        return [...cells].reduce((sum, cell) => (
+          sum + (getComputedStyle(cell).display === "none" ? 0 : cell.getBoundingClientRect().width)
+        ), 0);
+      };
+      const leftWidth = pinnedWidth("thead th.col-seq, thead th.col-sticky:not(.col-sticky-right):not(.col-sticky-right-offset)");
+      const rightWidth = pinnedWidth("thead th.col-sticky-right, thead th.col-sticky-right-offset");
+      const available = scroll?.clientWidth ?? 0;
+      // 左右固定组占满视口时，放开左固定列，避免覆盖滚动中的业务列。
+      scroll?.toggleAttribute("data-compact-pins", leftWidth + rightWidth + 160 > available);
     };
     sync();
-    if (!head || typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(sync);
-    observer.observe(head);
+    if (head) observer.observe(head);
+    if (scroll) observer.observe(scroll);
+    const leftHead = scroll?.querySelector<HTMLElement>("thead th.col-sticky:not(.col-sticky-right)");
+    if (leftHead) observer.observe(leftHead);
     return () => observer.disconnect();
   }, [body, hiddenIndex, columns]);
 
@@ -530,11 +547,22 @@ export function Th({
   onSort?: (key: string) => void;
 }) {
   const active = sortKey && sort && sort.key === sortKey ? sort.dir : null;
+  const sortable = Boolean(sortKey && onSort);
+  const activate = () => {
+    if (sortKey && onSort) onSort(sortKey);
+  };
   return (
     <th
       scope="col"
       aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : sortKey ? "none" : undefined}
-      onClick={sortKey && onSort ? () => onSort(sortKey) : undefined}
+      tabIndex={sortable ? 0 : undefined}
+      onClick={sortable ? activate : undefined}
+      onKeyDown={sortable ? (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activate();
+        }
+      } : undefined}
       className={cn(
         HEAD_BASE,
         align === "right" && "text-right",
@@ -542,7 +570,7 @@ export function Th({
         align === "left" && "text-left",
         sticky && "col-sticky",
         stickyRightOffset !== undefined ? "col-sticky-right-offset" : stickyRight && "col-sticky-right",
-        sortKey && "cursor-pointer select-none",
+        sortable && "cursor-pointer select-none outline-none focus-visible:bg-accent-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
         className,
       )}
       style={stickyRightOffset !== undefined ? { right: stickyRightOffset } : undefined}
