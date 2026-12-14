@@ -21,7 +21,7 @@
 {"m":"POST","p":"/syn/panel/import","a":"authz","g":"004004001"}
 {"m":"POST","p":"/syn/source","a":"authz","g":"004001002"}
 {"m":"POST","p":"/syn/source/{id}/pull","a":"authz","g":"004001002"}
-{"m":"POST","p":"/syn/sync/{topic}","a":"authz","g":"004002002"}
+{"m":"POST","p":"/syn/sync/{topic}","a":"public"}
 {"m":"POST","p":"/syn/task","a":"authz","g":"004001001"}
 {"m":"POST","p":"/syn/task/reload","a":"authz","g":"004002002"}
 {"m":"PUT","p":"/syn/canvas/layout","a":"authz","g":"004002001"}
