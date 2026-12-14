@@ -79,9 +79,9 @@ type Removing =
 export function TopologyPage() {
   const toast = useToast();
   const navigate = useNavigate();
-  const { data: datasources = [], isLoading: loadingDs, refetch: refetchDs } = useDatasources();
-  const { data: sources = [], refetch: refetchSources } = useSources();
-  const { data: tasks = [], isLoading: loadingTasks, refetch: refetchTasks } = useAllTasks();
+  const { data: datasources = [], isLoading: loadingDs, error: datasourcesError, refetch: refetchDs } = useDatasources();
+  const { data: sources = [], error: sourcesError, refetch: refetchSources } = useSources();
+  const { data: tasks = [], isLoading: loadingTasks, error: tasksError, refetch: refetchTasks } = useAllTasks();
   const { data: services = [] } = useServices();
   const { save: saveTask, toggle: toggleTaskMutation, remove: removeTask } = useTaskMutations();
   const { pull: pullSource, toggle: toggleSource, remove: removeSource } = useSourceMutations();
@@ -468,6 +468,17 @@ export function TopologyPage() {
   };
 
   const loading = (loadingDs || loadingTasks) && graph.nodes.length === 0;
+  const loadErrors = [
+    datasourcesError ? `数据源：${datasourcesError.message}` : null,
+    sourcesError ? `数据抽取：${sourcesError.message}` : null,
+    tasksError ? `同步任务：${tasksError.message}` : null,
+  ].filter((message): message is string => Boolean(message));
+  const refreshAll = async (notify = false) => {
+    const results = await Promise.all([refetchDs(), refetchSources(), refetchTasks()]);
+    const failed = results.some((result) => result.isError);
+    if (failed) toast.error("刷新失败", "部分配置仍未加载，请根据页内错误重试");
+    else if (notify) toast.info("已刷新", "按最新配置重排泳道");
+  };
 
   return (
     // 控制面板独占 AppShell 剩下的全部宽高：不套 1440 阅读列，底部也不留 48px。
@@ -501,10 +512,7 @@ export function TopologyPage() {
               variant="ghost"
               size="sm"
               icon={<RefreshCw className="size-3.5" />}
-              onClick={() => {
-                void Promise.all([refetchDs(), refetchSources(), refetchTasks()]);
-                toast.info("已刷新", "按最新配置重排泳道");
-              }}
+              onClick={() => void refreshAll(true)}
             >
               刷新
             </Button>
@@ -557,6 +565,18 @@ export function TopologyPage() {
           {stripMore > 0 && (
             <span className="text-[11.5px] text-muted">还有 {stripMore} 处，画布上带角标</span>
           )}
+        </div>
+      )}
+
+      {loadErrors.length > 0 && (
+        <div role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-medium">控制面板配置加载失败，当前画布可能不完整</p>
+              {loadErrors.map((message) => <p key={message} className="mt-1 leading-relaxed">{message}</p>)}
+            </div>
+            <Button size="xs" onClick={() => void refreshAll()}>重试</Button>
+          </div>
         </div>
       )}
 

@@ -40,7 +40,7 @@ const VERDICT_ICON: Record<Verdict, typeof CheckCircle2> = {
 export function PlaygroundPage() {
   const [params, setParams] = useSearchParams();
   const toast = useToast();
-  const { data: tasks, isLoading } = useAllTasks();
+  const { data: tasks, isLoading, error: tasksError, refetch: refetchTasks } = useAllTasks();
 
   const topicParam = params.get("topic") ?? "";
   const taskParam = params.get("task") ?? "";
@@ -143,7 +143,7 @@ export function PlaygroundPage() {
                 });
               }}
             >
-              {topics.length === 0 && <option value="">（还没有任务）</option>}
+              {topics.length === 0 && <option value="">{tasksError ? "（任务加载失败）" : "（还没有任务）"}</option>}
               {topics.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -155,13 +155,22 @@ export function PlaygroundPage() {
               size="sm"
               icon={<Play className="size-3.5" />}
               onClick={run}
-              disabled={!topic || isLoading}
+              disabled={!topic || isLoading || Boolean(tasksError)}
             >
               本地预演
             </Button>
           </>
         }
       />
+
+      {tasksError && (
+        <div role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>任务列表加载失败，无法判断 topic 与命中规则：{tasksError.message}</span>
+            <Button size="xs" onClick={() => void refetchTasks()}>重试</Button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         {/* 左：输入 */}
@@ -207,7 +216,7 @@ export function PlaygroundPage() {
 
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] text-muted">
-                  {topicTasks.length} 个任务匹配该 topic
+                  {tasksError ? "任务列表不可用，无法统计匹配数" : `${topicTasks.length} 个任务匹配该 topic`}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Button
