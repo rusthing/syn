@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
@@ -70,9 +70,15 @@ export function DeliveriesPage() {
     [taskName, verdict, debounced, page, sort],
   );
 
-  const { data, isLoading, error, refetch, isFetching } = useDeliveries(query);
+  const { data, isLoading, error, refetch, isFetching, isSuccess, isPlaceholderData } = useDeliveries(query);
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // 后台刷新或数据清理使总页数缩小时，不能停留在已不存在的页码。
+  // 翻页过渡期间保留的上一页数据不用于计算页数，否则会把新页码立刻夹回去。
+  useEffect(() => {
+    if (isSuccess && !isPlaceholderData && page > pages) setPage(pages);
+  }, [isSuccess, isPlaceholderData, page, pages]);
 
   return (
     <>

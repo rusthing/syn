@@ -46,3 +46,8 @@ describe.each(cases)("$name 三态保留表头", ({ source, condition, colSpan, 
     expect(source.slice(conditionAt).slice(0, 1600)).toContain("onClick={() => void refetch()}");
   });
 });
+
+it("投递记录在查询成功且非翻页占位数据时夹回越界页码", () => {
+  expect(deliveriesPage).toContain("isSuccess, isPlaceholderData");
+  expect(deliveriesPage).toContain("if (isSuccess && !isPlaceholderData && page > pages) setPage(pages)");
+});
