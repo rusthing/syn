@@ -61,7 +61,8 @@ use crate::db_sink::DbSinks;
 use crate::mo::syn_cursor::Model as CursorModel;
 use crate::mo::syn_cursor::{ActiveModel as CursorActive, Column as CursorColumn};
 use crate::mo::syn_source::Model as SourceModel;
-use crate::svc::handle;
+use crate::svc::error_analysis;
+use crate::svc::SourceContext;
 
 /// 同一进程内正在拉的数据抽取。挡住按钮连点；跨副本靠 jobx 单点 + 乐观更新
 static IN_FLIGHT: LazyLock<Mutex<HashSet<i64>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
@@ -132,13 +133,142 @@ async fn pull(id: U64) -> Result<SynSourcePullVo, SvcError> {
     })?;
 
     let cursor = load_cursor(source.id, db.as_ref()).await?;
+    let run_type = match kind {
+        SourceKind::Http => "http",
+        SourceKind::Sql if spec.mode == ExtractMode::Snapshot => "sql_snapshot",
+        SourceKind::Sql => "sql_cursor",
+    };
+    let run_id = error_analysis::start_source_run(
+        source.id,
+        &source.name,
+        &source.topic,
+        run_type,
+        cursor.cursor_value.as_deref(),
+        run_ms,
+    )
+    .await;
 
-    match kind {
+    let result = match kind {
         SourceKind::Sql => match spec.mode {
-            ExtractMode::Cursor => pull_sql(&source, &spec, cursor, run_ms, started).await,
-            ExtractMode::Snapshot => pull_snapshot(&source, &spec, cursor, run_ms, started).await,
+            ExtractMode::Cursor => pull_sql(&source, &spec, cursor, run_ms, started, run_id).await,
+            ExtractMode::Snapshot => {
+                pull_snapshot(&source, &spec, cursor, run_ms, started, run_id).await
+            }
         },
-        SourceKind::Http => pull_http(&source, &spec, cursor, run_ms, started).await,
+        SourceKind::Http => pull_http(&source, &spec, cursor, run_ms, started, run_id).await,
+    };
+    finish_run_audit(&source, run_id, started, &result).await;
+    result
+}
+
+/// 把现有 pull 结果映射为运行历史状态；这里不改变接口错误和 stalled 语义。
+async fn finish_run_audit(
+    source: &SourceModel,
+    run_id: Option<i64>,
+    started: Instant,
+    result: &Result<SynSourcePullVo, SvcError>,
+) {
+    let Some(run_id) = run_id else { return };
+    let finished_ms = now_ms() as i64;
+    let duration_ms = started.elapsed().as_millis() as i64;
+    match result {
+        Ok(out) => {
+            let skipped = out.full_done == Some(true)
+                && out.rows == 0
+                && out.success == 0
+                && out.skip == 0
+                && out.fatal == 0
+                && out.retriable == 0
+                && out.stalled.is_none();
+            let concurrent = out.position.is_none()
+                && out.rows > 0
+                && out.stalled.is_none()
+                && out.full_done != Some(true);
+            let status = if out.fetch_failed {
+                "failed"
+            } else if out.stalled.is_some() {
+                "stalled"
+            } else if out.fatal > 0 {
+                // 抽取本身完成，但存在 fatal 投递失败，不能记为 success 或据此恢复 source 组。
+                "failed"
+            } else if skipped {
+                "skipped"
+            } else if concurrent {
+                "concurrent"
+            } else {
+                "success"
+            };
+            let (mut group_id, mut code) = if !out.fetch_failed
+                && (out.stalled.is_some() || out.fatal > 0 || out.retriable > 0)
+            {
+                error_analysis::last_run_failure_group(run_id)
+                    .await
+                    .map(|(g, c)| (Some(g), Some(c)))
+                    .unwrap_or((None, None))
+            } else {
+                (None, None)
+            };
+            if let Some(reason) = out.stalled.as_deref() {
+                if group_id.is_none() {
+                    let error_code = if out.fetch_failed {
+                        "SOURCE_FETCH_FAILED"
+                    } else {
+                        code.as_deref().unwrap_or("SOURCE_DELIVERY_STALLED")
+                    };
+                    group_id = error_analysis::record_extract_failure(
+                        source.id,
+                        &source.name,
+                        &source.topic,
+                        run_id,
+                        error_code,
+                        reason,
+                        finished_ms,
+                    )
+                    .await;
+                    code = Some(error_code.to_string());
+                }
+            } else if status == "success" {
+                error_analysis::mark_extract_success(source.id, finished_ms).await;
+            }
+            error_analysis::finish_source_run(
+                run_id,
+                status,
+                finished_ms,
+                duration_ms,
+                out.fetched_rows as i64,
+                out,
+                out.position.as_deref(),
+                code.as_deref(),
+                group_id,
+            )
+            .await;
+        }
+        Err(e) => {
+            let mut out = empty_pull_vo();
+            out.stalled = Some(e.to_string());
+            let group_id = error_analysis::record_extract_failure(
+                source.id,
+                &source.name,
+                &source.topic,
+                run_id,
+                "SOURCE_RUN_ERROR",
+                &e.to_string(),
+                finished_ms,
+            )
+            .await;
+            error_analysis::finish_source_run(
+                run_id,
+                "failed",
+                finished_ms,
+                duration_ms,
+                0,
+                &out,
+                None,
+                Some("SOURCE_RUN_ERROR"),
+                group_id,
+            )
+            .await;
+        }
     }
 }
 
@@ -153,6 +283,8 @@ fn empty_pull_vo() -> SynSourcePullVo {
         position: None,
         stalled: None,
         full_done: None,
+        fetched_rows: 0,
+        fetch_failed: false,
     }
 }
 
@@ -163,6 +295,7 @@ async fn pull_sql(
     cursor: CursorModel,
     run_ms: i64,
     started: Instant,
+    run_id: Option<i64>,
 ) -> Result<SynSourcePullVo, SvcError> {
     let mut out = empty_pull_vo();
 
@@ -171,13 +304,15 @@ async fn pull_sql(
         Err(e) => {
             warn!("数据抽取 {} 拉取失败: {e}", source.topic);
             save_error(cursor, run_ms, Some(e.as_str())).await?;
+            out.fetch_failed = true;
             out.duration_ms = started.elapsed().as_millis() as u64;
             return Ok(with_stalled(out, e));
         }
     };
 
     let rows = fetched;
-    deliver(&source.topic, &rows, &mut out).await;
+    out.fetched_rows = rows.len() as u64;
+    deliver(&source.topic, &rows, &mut out, source.id, run_id, "sql").await;
 
     // 水位取**本批最后一条已越过行自己的位置**。
     // 不能用「整批最后一行的位置」——deliver 遇到第一条 retriable 就停，
@@ -229,6 +364,7 @@ async fn pull_snapshot(
     cursor: CursorModel,
     run_ms: i64,
     started: Instant,
+    run_id: Option<i64>,
 ) -> Result<SynSourcePullVo, SvcError> {
     let mut out = empty_pull_vo();
     let state = parse_snapshot_cursor(cursor.cursor_value.as_deref());
@@ -255,11 +391,13 @@ async fn pull_snapshot(
                 save_error(cursor, run_ms, Some(e.as_str())).await?;
                 out.duration_ms = started.elapsed().as_millis() as u64;
                 out.full_done = Some(false);
+                out.fetch_failed = true;
                 return Ok(with_stalled(out, e));
             }
         };
         let fetched = rows.len() as u64;
-        deliver(&source.topic, &rows, &mut out).await;
+        out.fetched_rows += fetched;
+        deliver(&source.topic, &rows, &mut out, source.id, run_id, "sql").await;
 
         let stalled = out.stalled.clone();
         if let Some(reason) = stalled {
@@ -318,6 +456,7 @@ async fn pull_http(
     cursor: CursorModel,
     run_ms: i64,
     started: Instant,
+    run_id: Option<i64>,
 ) -> Result<SynSourcePullVo, SvcError> {
     let mut out = empty_pull_vo();
     let state = parse_http_cursor(cursor.cursor_value.as_deref());
@@ -357,7 +496,8 @@ async fn pull_http(
         }
     };
 
-    deliver(&source.topic, &page.rows, &mut out).await;
+    out.fetched_rows = page.rows.len() as u64;
+    deliver(&source.topic, &page.rows, &mut out, source.id, run_id, "http").await;
 
     // 有暂时失败的行：水位不动，下一轮重拉同一页（重复由下游 upsert 吸收；fatal 已越过）
     if out.stalled.is_some() {
@@ -416,9 +556,23 @@ async fn pull_http(
 ///   下一轮重跑这行及其后所有行（重复由下游 upsert 吸收）。
 /// - **Fatal（永久失败）**：明细已在 `record_failure` 进死信台账，重试多少次结果都一样；
 ///   越过这行继续投下一行，水位随之推进，不让一条脏行堵死整队干净数据。
-async fn deliver(topic: &str, rows: &[FetchedRow], out: &mut SynSourcePullVo) {
+async fn deliver(
+    topic: &str,
+    rows: &[FetchedRow],
+    out: &mut SynSourcePullVo,
+    source_id: i64,
+    run_id: Option<i64>,
+    source_type: &str,
+) {
     for row in rows {
-        let outcome = handle(topic, &row.record, None).await;
+        let cursor = row.position.clone().or_else(|| {
+            row.record
+                .get("__cursor")
+                .filter(|v| !v.is_null())
+                .map(|v| v.to_string())
+        });
+        let source = SourceContext::pulled(source_type, source_id, run_id, cursor);
+        let outcome = crate::svc::sync_svc::handle_with_source(topic, &row.record, None, source).await;
         match outcome.verdict {
             Verdict::Success => out.success += 1,
             Verdict::Skip => out.skip += 1,

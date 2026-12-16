@@ -42,5 +42,5 @@ export const appConfig: {
   }) as AuthzFallback,
   authzNotice: ((authz: Authz) => authz.ephemeral ? "adm 暂不可用，当前以开发内置菜单与演示数据运行。" : null),
   headerAccessory: null,
-  fullBleed: (pathname: string) => pathname.replace(/\/+$/, "") === "/topology",
+  fullBleed: (pathname: string) => ["/topology", "/errors"].includes(pathname.replace(/\/+$/, "")),
 };

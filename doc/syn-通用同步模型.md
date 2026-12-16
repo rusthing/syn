@@ -192,7 +192,7 @@ db 与 http 有两处**不是同一份语义**，照抄会写出恒真/恒假的
 | `syn_task_version` | 不可变版本快照，回滚只是指回去 |
 | `syn_source` | 数据抽取定义（kind/mode/topic/interval/batch/spec，spec 内可含手写 sql） |
 | `syn_cursor` | 每个数据抽取的水位 + 最近一次错误 |
-| `syn_idem` | 幂等记账（task_id + idem_key） |
+| `syn_idem` | 幂等记账（task_id + idem_key），key = sink 的 `topic-partition-offset` + 事件指纹 |
 
 `syn_source.topic` 由配置人填写（形如 `source:dtw_region`），既作任务关联键，也作
 数据抽取在控制面板上的节点标识；任务照常按 topic 关联，规则段不用改。
@@ -222,7 +222,11 @@ P1 先做，因为它是纯本地的、当天能验收的，而且「不经下�
 2. **DB 直写的账号粒度**：一个下游一个数据源（权限最小）。`[syn.datasources.<name>]`
    是唯一入口，控制台只存名字不存连接串。
 3. **`syn_idem` 的键由谁生成**：sink 侧传 `X-Idempotency-Key`（`topic:partition:offset`），
-   syn 不自己拼；不带键就不记账，不猜。
+   syn 不自己拼 topic，但会在键后追加**事件内容指纹**再用；不带键就不记账，不猜。
+   原因：`topic-partition-offset` 只在同一个 topic 生命周期内唯一。topic 删了重建
+   （换连接器、重置演练）后 offset 从 0 重来，只按 offset 判重会把新事件当成旧事件
+   静默跳过 —— 2026-12-16 懋特 beacon 的 98 条删除就是这么丢的。带指纹后，只有
+   **同一偏移上内容也相同**的记录才算重复，重投/重放的去重语义不变。
 4. **判定段是语句树，不是扁平规则表** —— 语句只有 `if` / `switch` / 结论三种，
    分支体里放语句列表，所以嵌套不需要额外语法。落地方式：`spec.rules` 是新形状，
    `spec.outcomes` 保留为只读兼容（加载时映射成一串单分支 `if`，保存只写 `rules`）。

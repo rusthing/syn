@@ -6,6 +6,7 @@
 mod syn_canvas_layout_router;
 mod syn_datasource_router;
 mod syn_delivery_router;
+mod syn_error_router;
 mod syn_idem_router;
 mod syn_overview_router;
 mod syn_panel_router;

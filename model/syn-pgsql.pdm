@@ -6036,6 +6036,7 @@ DAT 1794481012</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
+
 <o:Column Id="o94">
 <a:ObjectID>25180A28-57BE-5CF0-841D-EBDE95499C99</a:ObjectID>
 <a:Name>数据源ID</a:Name>
@@ -7013,13 +7014,11 @@ DAT 1794787905</a:History>
 <a:Creator>张柏子</a:Creator>
 <a:ModificationDate>1794787905</a:ModificationDate>
 <a:Modifier>张柏子</a:Modifier>
-<a:Comment>失败详情
-守卫消息、传输错误、下游响应片段等，超长会被截断
-@len 0..=1000</a:Comment>
+<a:Comment>失败/恢复详情
+新失败完整保存（仅在快照上限处截断并置 detail_truncated）；历史行保持原文</a:Comment>
 <a:History>ORG {C29EA586-0878-47A7-94F1-58FD1FFF9237}
 DAT 1794787905</a:History>
-<a:DataType>VARCHAR(1000)</a:DataType>
-<a:Length>1000</a:Length>
+<a:DataType>TEXT</a:DataType>
 <a:GlobalObjectID/>
 </o:Column>
 <o:Column Id="o333">
@@ -7101,6 +7100,317 @@ DAT 1794787905</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
+<o:Column Id="o40126">
+<a:ObjectID>0045EB2E-6569-5E92-BAD3-97DB3FEF4A11</a:ObjectID>
+<a:Name>问题组ID</a:Name>
+<a:Code>group_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>问题组 ID（弱引用 syn_error_group.id）；无法归并的降级/历史行可为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG A2E554EC-B125-5CAD-A0D1-5F058BA7BB40
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40127">
+<a:ObjectID>E3AF4ACC-C604-5C3E-979B-B24C048E1FE0</a:ObjectID>
+<a:Name>数据实例ID</a:Name>
+<a:Code>instance_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>数据实例 ID（弱引用 syn_error_instance.id）；无法建立实例时为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 09EBC8FE-1665-54A9-B829-6E73B176D886
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40128">
+<a:ObjectID>F7EAC279-6D72-5697-A861-A28FF52C9731</a:ObjectID>
+<a:Name>任务版本</a:Name>
+<a:Code>task_version</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>失败时任务配置版本；历史缺失为空，不回填伪造</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2E523DF2-D20D-591C-9E94-C415F193FAE3
+DAT 1797307200</a:History>
+<a:DataType>INT4</a:DataType>
+<a:Length>4</a:Length>
+</o:Column>
+<o:Column Id="o40129">
+<a:ObjectID>DE409117-3977-51DF-B7DE-87EAD348AD74</a:ObjectID>
+<a:Name>抽取源ID</a:Name>
+<a:Code>source_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>自拉抽取源 ID；推送链路或上下文缺失时为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1FE5917C-3701-59FD-9C1F-83FD0DE953BC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40130">
+<a:ObjectID>B0010CEC-A13A-5D83-9433-16B68A00079C</a:ObjectID>
+<a:Name>抽取运行ID</a:Name>
+<a:Code>source_run_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>自拉本轮抽取运行 ID（弱引用 syn_source_run.id）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 45528E54-5203-538D-A396-48E79DAFAAB9
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40131">
+<a:ObjectID>806AF5FC-1D78-5517-B5F1-6F36B20AF929</a:ObjectID>
+<a:Name>Kafka分区</a:Name>
+<a:Code>source_partition</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>Kafka 源分区；仅请求头明确提供时保存，缺失为 NULL，不填 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 78448FE2-C098-5510-816D-7931243919F6
+DAT 1797307200</a:History>
+<a:DataType>INT4</a:DataType>
+<a:Length>4</a:Length>
+</o:Column>
+<o:Column Id="o40132">
+<a:ObjectID>1680EAB6-CCB3-53A4-AD75-2C0E4588073B</a:ObjectID>
+<a:Name>Kafka offset</a:Name>
+<a:Code>source_offset</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>Kafka 源 offset；仅请求头明确提供时保存，缺失为 NULL，不填 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG D7098D26-1DCD-5E1B-8175-BCE2C88DB896
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40133">
+<a:ObjectID>50FF942F-0D2E-55A4-A17C-F02C2AE42395</a:ObjectID>
+<a:Name>Kafka记录时间</a:Name>
+<a:Code>kafka_timestamp_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>Kafka 记录时间（毫秒），由 X-Kafka-Timestamp 可得时保存</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2CEBAA86-629C-57C0-8FA3-19938C759A86
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40134">
+<a:ObjectID>3B4D2C2E-F68C-582A-88EC-5E91A896A072</a:ObjectID>
+<a:Name>来源游标上下文</a:Name>
+<a:Code>source_cursor</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>自拉记录主键/游标上下文 JSON 文本；不可得时为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 4064E637-ED86-5696-9287-EF3E5AEB1B1E
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column>
+<o:Column Id="o40135">
+<a:ObjectID>02FBB7E8-2A94-519E-BA04-4DC97EE922B3</a:ObjectID>
+<a:Name>错误族</a:Name>
+<a:Code>error_family</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>稳定错误族；历史数据统一为 legacy，未知新错误为 unknown
+@len 1..=64</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 464F4910-597D-54E1-BD48-3C8A1DE1F2B1
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:DefaultValue>legacy</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40136">
+<a:ObjectID>2B12E51E-3F1C-5B1B-9AE9-A632BE976A58</a:ObjectID>
+<a:Name>原始记录</a:Name>
+<a:Code>raw_record</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>原始输入记录 JSON 文本；映射/守卫失败也保存，解析失败的推送原文可能为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 05576F7E-6B78-5372-8EEB-726BF603B602
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column>
+<o:Column Id="o40137">
+<a:ObjectID>409389DB-EA7C-5409-BE71-06A3DBAB1E58</a:ObjectID>
+<a:Name>原始记录截断标记</a:Name>
+<a:Code>raw_record_truncated</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>原始记录是否超过快照上限并被截断</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG E6D66E5A-444D-5F21-A796-08CCECEE8CF9
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40138">
+<a:ObjectID>715BFEEC-1C5D-5587-9912-5E873F211759</a:ObjectID>
+<a:Name>请求方法</a:Name>
+<a:Code>request_method</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>实际 HTTP 请求方法；未生成请求时为空
+@len 0..=16</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG FEDBB535-B190-5487-9278-DD149DC5640E
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+</o:Column>
+<o:Column Id="o40139">
+<a:ObjectID>E3CFF902-4C39-5BCD-BD6F-FFE0133346B9</a:ObjectID>
+<a:Name>请求URL</a:Name>
+<a:Code>request_url</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>实际请求 URL；未生成请求时为空，不落请求头/凭据</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 6FBC9530-1A68-59F6-9DFB-05E5057E8446
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column>
+<o:Column Id="o40140">
+<a:ObjectID>D3075C35-4ECD-5DED-8703-8F30DABC4D0F</a:ObjectID>
+<a:Name>请求体截断标记</a:Name>
+<a:Code>request_truncated</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>请求体是否因快照上限被截断</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 5F1C46D9-51BF-5210-94B4-38E8AAC5D932
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40141">
+<a:ObjectID>5F62D64E-AB93-5CDF-B99E-B0CB00C31C34</a:ObjectID>
+<a:Name>响应体截断标记</a:Name>
+<a:Code>response_truncated</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>响应体是否因快照上限被截断</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG D5F83E06-610E-5D74-8919-17CF53E3F1D6
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40142">
+<a:ObjectID>16F5E8CE-41F9-5180-8C05-EE958473B8D9</a:ObjectID>
+<a:Name>详情截断标记</a:Name>
+<a:Code>detail_truncated</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>detail 是否因快照上限被截断；错误码、阶段和归一化原因独立保留</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG AA115272-8630-510B-BD91-A889F49442BD
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40143">
+<a:ObjectID>85538B3D-DA58-5DFE-B1E1-C9B9506220B1</a:ObjectID>
+<a:Name>事件类型</a:Name>
+<a:Code>event_kind</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>事件类型：failure=失败事实，recovery=同任务同可靠键后续成功/跳过的恢复证据
+@enum SynErrorEventKind default=failure
+  failure   失败事件
+  recovery  恢复事件</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 715A8781-F917-5147-B1A5-148849ABA006
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+<a:DefaultValue>failure</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
+<o:Column Id="o40144">
+<a:ObjectID>75C0C559-1609-5866-9069-BA35E47A7AFB</a:ObjectID>
+<a:Name>幂等台账ID</a:Name>
+<a:Code>idem_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>恢复事件对应的 syn_idem.id；失败事件为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 32D1072E-07E4-508A-9139-787AED8B8276
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column>
+<o:Column Id="o40145">
+<a:ObjectID>4C3FB7F2-24F6-5C04-BCF1-D6E3EE829C90</a:ObjectID>
+<a:Name>证据完整标记</a:Name>
+<a:Code>evidence_complete</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>证据是否完整；历史回填行固定 false，新失败按实际采集情况标记</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 3CC645A9-6F88-562F-8610-50246B516400
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column>
 <o:Column Id="o313">
 <a:ObjectID>2558553B-2D1D-4511-8F85-2BC3CBD3094B</a:ObjectID>
 <a:Name>创建者ID</a:Name>
@@ -7171,7 +7481,21 @@ DAT 1794787905</a:History>
 <a:Column.Mandatory>1</a:Column.Mandatory>
 <a:GlobalObjectID/>
 </o:Column>
-</c:Columns>
+<o:Column Id="o41002">
+<a:ObjectID>6dbb0105-2c00-5584-b411-63f0896c1265</a:ObjectID>
+<a:Name>来源类型</a:Name>
+<a:Code>source_type</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>来源类型：推送为 kafka，自拉为 sql/http；历史缺失为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 135eaa10-0c0d-5707-b18a-21e288984d01
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+</o:Column></c:Columns>
 <c:Keys>
 <o:Key Id="o301">
 <a:ObjectID>722C6A20-ED03-4631-B7B2-7A79DA311866</a:ObjectID>
@@ -7272,10 +7596,2413 @@ DAT 1794787905</a:History>
 </o:IndexColumn>
 </c:IndexColumns>
 </o:Index>
-</c:Indexes>
+<o:Index Id="o40146">
+<a:ObjectID>916B3EED-F6E5-5BF6-BE1D-97C85E9FEEBC</a:ObjectID>
+<a:Name>idx_syn_delivery_log_group</a:Name>
+<a:Code>idx_syn_delivery_log_group</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40147">
+<a:ObjectID>26BDFEBF-0711-520C-9E84-4860259F0ADF</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40126"/></c:Column>
+<c:Elements><o:Column Ref="o40126"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40148">
+<a:ObjectID>92C3AD54-7AE0-5992-9EB4-A1FDCAD3B3DE</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o314"/></c:Column>
+<c:Elements><o:Column Ref="o314"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40149">
+<a:ObjectID>0B436C08-052D-505F-B1C6-9DA90D81C499</a:ObjectID>
+<a:Name>idx_syn_delivery_log_instance</a:Name>
+<a:Code>idx_syn_delivery_log_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40150">
+<a:ObjectID>F1907157-C910-561B-996B-0EBF1B524D5A</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40127"/></c:Column>
+<c:Elements><o:Column Ref="o40127"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40151">
+<a:ObjectID>B9C1475D-7E01-5A2D-BD0F-1428FEAEF016</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o314"/></c:Column>
+<c:Elements><o:Column Ref="o314"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40152">
+<a:ObjectID>9B0F3928-C921-5B6B-A409-CF4CAE6D54D5</a:ObjectID>
+<a:Name>idx_syn_delivery_log_source_run</a:Name>
+<a:Code>idx_syn_delivery_log_source_run</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40153">
+<a:ObjectID>79C1C76D-DBAC-5AF4-B320-8956B6AE216E</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40130"/></c:Column>
+<c:Elements><o:Column Ref="o40130"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40154">
+<a:ObjectID>ED2A3C07-34BE-55A3-AE5A-23FAF5E5EE6E</a:ObjectID>
+<a:Name>idx_syn_delivery_log_source_coord</a:Name>
+<a:Code>idx_syn_delivery_log_source_coord</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40155">
+<a:ObjectID>5EAABB38-B7BC-5D71-9CE2-A5BC5C1E02AC</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o305"/></c:Column>
+<c:Elements><o:Column Ref="o305"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40156">
+<a:ObjectID>CF731249-9422-5DAA-862C-76CB0AFE65A4</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40131"/></c:Column>
+<c:Elements><o:Column Ref="o40131"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40157">
+<a:ObjectID>B9B5CC79-7054-56F3-945F-A1248428D487</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40132"/></c:Column>
+<c:Elements><o:Column Ref="o40132"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40158">
+<a:ObjectID>D6CC7E3A-FE69-5128-81F0-D77CADEE2F32</a:ObjectID>
+<a:Name>idx_syn_delivery_log_analysis</a:Name>
+<a:Code>idx_syn_delivery_log_analysis</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40159">
+<a:ObjectID>56ADF4EE-A53A-5AF6-8E60-0A4908F19E9C</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40143"/></c:Column>
+<c:Elements><o:Column Ref="o40143"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40160">
+<a:ObjectID>7A5663FB-14A7-5C28-98A1-D4C6F65AF1EE</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o314"/></c:Column>
+<c:Elements><o:Column Ref="o314"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40161">
+<a:ObjectID>7DAF4BDA-0951-5937-B5B4-FD0D63872DF5</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o303"/></c:Column>
+<c:Elements><o:Column Ref="o303"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40162">
+<a:ObjectID>52CEB1D5-40E1-5B33-BFE1-D4E7C816CB21</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o308"/></c:Column>
+<c:Elements><o:Column Ref="o308"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40163">
+<a:ObjectID>9B874AE7-0ECC-5D9B-98BF-667B6A274009</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40135"/></c:Column>
+<c:Elements><o:Column Ref="o40135"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index></c:Indexes>
 <c:PrimaryKey>
 <o:Key Ref="o301"/>
 </c:PrimaryKey>
+</o:Table>
+<o:Table Id="o40164">
+<a:ObjectID>06BB3352-0479-52CF-ABF1-93A71E5488A1</a:ObjectID>
+<a:Name>错误问题组</a:Name>
+<a:Code>syn_error_group</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>错误问题组：按任务/源、topic、阶段、错误码、错误族和归一化原因稳定归并；事件数与实例数分开计数。</a:Comment>
+<a:GlobalObjectID/>
+<a:TotalSavingCurrency/>
+<c:Columns><o:Column Id="o40165">
+<a:ObjectID>F88CA0C7-EF98-5AE5-BA6E-90832C52AB8D</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>ID；运行时由 idworker 生成，历史回填使用专用正 int8 序列</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG C1EB730A-66ED-5632-83BD-15221E0F31E9
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40166">
+<a:ObjectID>51C6A3AD-AED6-5EE2-A6AA-6D86B552BDD7</a:ObjectID>
+<a:Name>问题范围</a:Name>
+<a:Code>scope</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>问题范围：delivery=任务投递，extract=数据抽取</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 6165B540-E81E-5C1E-9FE4-C7784A797598
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40167">
+<a:ObjectID>33023971-A6B6-58F0-B417-7388A0E5C422</a:ObjectID>
+<a:Name>任务ID</a:Name>
+<a:Code>task_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>任务 ID（弱引用）；抽取问题为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG CAE9BCD9-AC1E-54DC-993A-1A5AC61D2EEC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40168">
+<a:ObjectID>5D1732F6-7586-57C8-8435-B21CB3AB35B6</a:ObjectID>
+<a:Name>任务名称</a:Name>
+<a:Code>task_name</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>任务名称快照</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 05A4EEFA-BBC3-5BD8-B51C-B3C57EA9A5A7
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+</o:Column><o:Column Id="o40169">
+<a:ObjectID>F1B59417-A4F0-540C-A679-0DD121DA5B34</a:ObjectID>
+<a:Name>抽取源ID</a:Name>
+<a:Code>source_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>抽取源 ID（弱引用）；投递问题按上下文可空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1FE5917C-3701-59FD-9C1F-83FD0DE953BC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40170">
+<a:ObjectID>4AC2C221-4632-5151-943B-C7F0C1F96C61</a:ObjectID>
+<a:Name>抽取源名称</a:Name>
+<a:Code>source_name</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>抽取源名称快照</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG FB08B291-0DFB-5F64-9B27-DA32BAF1C6C1
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+</o:Column><o:Column Id="o40171">
+<a:ObjectID>0210558E-B4B1-59B4-B8FA-FB72F95EA86D</a:ObjectID>
+<a:Name>来源topic</a:Name>
+<a:Code>topic</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>真实或虚拟 topic</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 0D3964AB-8C21-58CF-A5A9-09B5925BF5DF
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(255)</a:DataType>
+<a:Length>255</a:Length>
+</o:Column><o:Column Id="o40172">
+<a:ObjectID>8AB910D3-4EE9-5002-B910-7C1B96A89611</a:ObjectID>
+<a:Name>失败阶段</a:Name>
+<a:Code>stage</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>失败阶段：mapping/guard/action/transport/verdict/extract 等</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG EB5E3ECA-3FE4-546F-98AF-DE391A3CB1C7
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40173">
+<a:ObjectID>7951C07D-14D0-5F33-B6D6-DDE87374607B</a:ObjectID>
+<a:Name>错误码</a:Name>
+<a:Code>code</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>稳定错误码</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 44BFB53A-D94A-54AE-B0C3-E7C09EC80E30
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40174">
+<a:ObjectID>C0FF03FF-B7EB-5A57-81EC-6A5CCF1E6B05</a:ObjectID>
+<a:Name>错误族</a:Name>
+<a:Code>error_family</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>稳定错误族；历史为 legacy，未知新错误为 unknown</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 464F4910-597D-54E1-BD48-3C8A1DE1F2B1
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40175">
+<a:ObjectID>792DB5A2-6AC9-5A75-B00D-801F15D50482</a:ObjectID>
+<a:Name>归一化原因</a:Name>
+<a:Code>normalized_reason</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>归一化原因：仅替换易变变量，保留异常类型、字段/约束名和关键消息</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 09DBCF52-26E9-5A0E-80E3-9CDCC5DF8AED
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column><o:Column Id="o40176">
+<a:ObjectID>C0CF6F2E-C4F0-5D33-BF29-E6283B6077A5</a:ObjectID>
+<a:Name>归并指纹</a:Name>
+<a:Code>fingerprint</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>scope/task/source/topic/stage/code/family/normalized_reason 的 SHA-256；历史使用确定性摘要</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 761A161B-9EE2-533E-A707-C4D448BAA5B3
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40177">
+<a:ObjectID>500A2B76-71FB-5B6E-9FD4-378C49FA7D06</a:ObjectID>
+<a:Name>首次发生时间</a:Name>
+<a:Code>first_seen_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>首次失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 5FB2EB5D-EBB6-5F98-BE5B-CD62A29CBA96
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40178">
+<a:ObjectID>8E79F567-6112-5D65-A79E-E938741CF097</a:ObjectID>
+<a:Name>最近发生时间</a:Name>
+<a:Code>last_seen_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG E343851C-C65E-5ADA-9D3E-C6A53FF27304
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40179">
+<a:ObjectID>6B070141-082F-50C2-BD3D-F018DA3271C7</a:ObjectID>
+<a:Name>最近成功时间</a:Name>
+<a:Code>last_success_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近成功抽取时间；不用于推断单条投递恢复</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1657D597-6A0E-5F53-A845-5502BD4FBC6D
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40180">
+<a:ObjectID>D9FADDAB-B6A1-5ADE-B13D-A9E3A349C6CF</a:ObjectID>
+<a:Name>失败事件数</a:Name>
+<a:Code>event_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>失败事件次数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 0EF9233F-D5AD-5952-B935-5E582A849EC4
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40181">
+<a:ObjectID>17EEB223-AAD3-56C4-BC5A-F797DF28B520</a:ObjectID>
+<a:Name>实例数</a:Name>
+<a:Code>instance_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内不同数据实例关系数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 5A1A92DB-A1EE-5C15-B227-380A47043829
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40182">
+<a:ObjectID>09332335-BD68-55D1-98F2-EA6C43B7E25F</a:ObjectID>
+<a:Name>已恢复数</a:Name>
+<a:Code>recovered_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内已恢复实例关系数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 692DEA34-CF1E-5CFC-99FF-F7DF39D8CA9B
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40183">
+<a:ObjectID>3B29D8FC-D90F-5CEB-839A-B84E852B1F99</a:ObjectID>
+<a:Name>未恢复数</a:Name>
+<a:Code>unrecovered_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内未恢复可靠键实例关系数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG DB9AF232-136C-5F0F-8585-262D01CF03DF
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40184">
+<a:ObjectID>86BD541B-2177-5D7A-B7A4-14F42ECB761E</a:ObjectID>
+<a:Name>无法关联数</a:Name>
+<a:Code>uncorrelatable_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内无法自动关联恢复的实例关系数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG F84F21E9-724F-5556-83F2-B8970E7776BF
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40185">
+<a:ObjectID>F1ADB46E-583C-56C4-85E6-49E5AAF13AF3</a:ObjectID>
+<a:Name>证据不足数</a:Name>
+<a:Code>unknown_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内历史证据不足、无法判定恢复的实例关系数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8E022136-5EE3-5EB0-A272-0B8572378C0F
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40186">
+<a:ObjectID>2D5E04FC-D8C0-5B35-905D-10E4A76BC1CC</a:ObjectID>
+<a:Name>恢复状态</a:Name>
+<a:Code>recovery_state</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>聚合状态：unrecovered/recovered/uncorrelatable/mixed/unknown</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 99EC9C73-B3A8-5C1D-A431-C560C16634B0
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:DefaultValue>unknown</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40187">
+<a:ObjectID>777D06FC-22F0-5D08-A306-68ABE80E100B</a:ObjectID>
+<a:Name>最近错误摘要</a:Name>
+<a:Code>last_detail</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近错误摘要（完整快照，列表按需返回）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8B499309-8DAB-5CCD-A25C-AF290473A30A
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column><o:Column Id="o40188">
+<a:ObjectID>584FF534-465E-5EE6-95B6-ED50A0A28CD1</a:ObjectID>
+<a:Name>严重程度</a:Name>
+<a:Code>severity</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>严重程度：error/fatal</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG A81061C7-E8A9-5F68-A3E4-6DB53D5087DE
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(16)</a:DataType>
+<a:Length>16</a:Length>
+<a:DefaultValue>error</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40189">
+<a:ObjectID>005A48BE-EE4B-5C8A-9B99-07A4E47AD7B3</a:ObjectID>
+<a:Name>最近日志ID</a:Name>
+<a:Code>last_log_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近失败事件 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG BBF7413D-E214-5E8D-BEE1-1BDBF9E1B297
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40190">
+<a:ObjectID>662A97B4-916D-55E7-AAEB-B983F2D44DD4</a:ObjectID>
+<a:Name>最近运行ID</a:Name>
+<a:Code>last_source_run_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近抽取运行 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 4BDB9F7D-ED45-5D63-AD45-601FA5E767C2
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40191">
+<a:ObjectID>125DA0B5-933B-5888-ADA6-8C7CD2D073B2</a:ObjectID>
+<a:Name>证据完整标记</a:Name>
+<a:Code>evidence_complete</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内证据是否完整；历史回填为 false</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 3CC645A9-6F88-562F-8610-50246B516400
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40192">
+<a:ObjectID>AB76A338-0A09-5C2F-94EC-05EFE8D50FBA</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8A5BE7EE-533C-5BC2-B6BC-A4D03012E49C
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40193">
+<a:ObjectID>84ED73CE-DC2D-5927-84F1-2DCB4AB2D91F</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1D97CBE9-61D8-5F90-B490-E6C5645A45C6
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40194">
+<a:ObjectID>9F234F47-608F-5986-9D0A-A10559895ED6</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG EBC1F214-48C1-517C-BF1D-99C288092FE8
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40195">
+<a:ObjectID>760B1F39-778E-52DF-8254-B66D72167C18</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2EB4F9C8-6422-5620-8429-3BF03D9C21CC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column></c:Columns>
+<c:Keys><o:Key Id="o40196">
+<a:ObjectID>ABB6E682-3D2E-5A09-AE73-14A573931749</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40165"/></c:Key.Columns>
+</o:Key><o:Key Id="o40197">
+<a:ObjectID>6EF6966A-87DA-5A7F-B3DD-33D4AF07ADCC</a:ObjectID>
+<a:Name>fingerprint</a:Name>
+<a:Code>归并指纹</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40176"/></c:Key.Columns>
+</o:Key></c:Keys>
+<c:Indexes><o:Index Id="o40198">
+<a:ObjectID>51071E86-C250-5361-B3B5-47D03EB4D66C</a:ObjectID>
+<a:Name>syn_error_group_PK</a:Name>
+<a:Code>syn_error_group_PK</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40196"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40199">
+<a:ObjectID>1ED8F5B2-FE09-5096-AD8E-2CCA604E5405</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40165"/></c:Column>
+<c:Elements><o:Column Ref="o40165"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40200">
+<a:ObjectID>DE901DA9-AE5B-5D56-BEA2-A07E5C5E81AF</a:ObjectID>
+<a:Name>ak_归并指纹_syn_error_group</a:Name>
+<a:Code>ak_归并指纹_syn_error_group</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40197"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40201">
+<a:ObjectID>78B51376-4A53-5C04-925B-009092701759</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40176"/></c:Column>
+<c:Elements><o:Column Ref="o40176"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40202">
+<a:ObjectID>2A3B7F2A-2858-57DB-AF01-D81443B2285E</a:ObjectID>
+<a:Name>idx_syn_error_group_last_seen</a:Name>
+<a:Code>idx_syn_error_group_last_seen</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40203">
+<a:ObjectID>0DA6FB8C-F224-579A-A432-90BFC112CE26</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40178"/></c:Column>
+<c:Elements><o:Column Ref="o40178"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40204">
+<a:ObjectID>10E17AC7-BD50-5C95-A315-EEDEB2D776D0</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40186"/></c:Column>
+<c:Elements><o:Column Ref="o40186"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40205">
+<a:ObjectID>539B0D90-A528-5050-B9A6-CA9C1BE807C1</a:ObjectID>
+<a:Name>idx_syn_error_group_scope_task</a:Name>
+<a:Code>idx_syn_error_group_scope_task</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40206">
+<a:ObjectID>3CB5586A-D04F-5D4D-AEA6-6A107DBA3B91</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40166"/></c:Column>
+<c:Elements><o:Column Ref="o40166"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40207">
+<a:ObjectID>FD4031DA-3065-5FE9-9B34-68F567CAE17D</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40167"/></c:Column>
+<c:Elements><o:Column Ref="o40167"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40208">
+<a:ObjectID>D10F34B3-9F8B-5F54-9918-42CD8E7BA6C6</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40169"/></c:Column>
+<c:Elements><o:Column Ref="o40169"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40209">
+<a:ObjectID>89000AD1-F46D-58D5-A319-4F4B5A2CC405</a:ObjectID>
+<a:Name>idx_syn_error_group_dimensions</a:Name>
+<a:Code>idx_syn_error_group_dimensions</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40210">
+<a:ObjectID>2F3FAF7B-51C3-5E0C-93FF-3E34F138EA8A</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40171"/></c:Column>
+<c:Elements><o:Column Ref="o40171"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40211">
+<a:ObjectID>FE5DA8C1-FBF9-5E37-B0C6-A50542410EE6</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40172"/></c:Column>
+<c:Elements><o:Column Ref="o40172"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40212">
+<a:ObjectID>5E43D52D-AAB4-51E3-85E5-1713419006D4</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40173"/></c:Column>
+<c:Elements><o:Column Ref="o40173"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40213">
+<a:ObjectID>EFF2CD3D-9347-5E6F-876A-70AC0440580E</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40174"/></c:Column>
+<c:Elements><o:Column Ref="o40174"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index></c:Indexes>
+<c:PrimaryKey><o:Key Ref="o40196"/></c:PrimaryKey>
+</o:Table><o:Table Id="o40214">
+<a:ObjectID>CDB0A4BD-A4C1-55E4-B2FE-97E377E38168</a:ObjectID>
+<a:Name>受影响数据实例</a:Name>
+<a:Code>syn_error_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>受影响数据实例：可靠键按任务唯一，可属于多个问题组；无可靠键时每次事件独立且不可关联。</a:Comment>
+<a:GlobalObjectID/>
+<a:TotalSavingCurrency/>
+<c:Columns><o:Column Id="o40215">
+<a:ObjectID>7FF159ED-818B-53EC-8B86-904CE3C4E213</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>ID；运行时由 idworker 生成，历史回填使用专用正 int8 序列</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG C1EB730A-66ED-5632-83BD-15221E0F31E9
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40216">
+<a:ObjectID>B22E21F2-6545-5B1D-AA4B-45055689CD0C</a:ObjectID>
+<a:Name>任务ID</a:Name>
+<a:Code>task_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>任务 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG CAE9BCD9-AC1E-54DC-993A-1A5AC61D2EEC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40217">
+<a:ObjectID>3A0B835C-A703-53FD-8A10-5F3EE778A19C</a:ObjectID>
+<a:Name>任务名称</a:Name>
+<a:Code>task_name</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>任务名称快照</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 05A4EEFA-BBC3-5BD8-B51C-B3C57EA9A5A7
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40218">
+<a:ObjectID>1AAB32D7-8F90-5997-9F0D-50C2FF56C20B</a:ObjectID>
+<a:Name>实例键</a:Name>
+<a:Code>instance_key</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>可靠键实例使用原始幂等键；无键使用 event:{log_id} 等独立值</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG D0C21FDF-7F2A-5AAA-B4C3-9589067BBA2D
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(300)</a:DataType>
+<a:Length>300</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40219">
+<a:ObjectID>041244A9-14CA-545F-9014-2D218A26DA21</a:ObjectID>
+<a:Name>记录键</a:Name>
+<a:Code>record_key</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>原始记录键；无可靠键或历史缺失时为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8F76B5F9-7690-5B16-A56B-20D165EB3845
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(255)</a:DataType>
+<a:Length>255</a:Length>
+</o:Column><o:Column Id="o40220">
+<a:ObjectID>5747ADF0-9A9B-54D1-AE2B-C0EBF5A15705</a:ObjectID>
+<a:Name>来源topic</a:Name>
+<a:Code>topic</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>来源 topic</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 0D3964AB-8C21-58CF-A5A9-09B5925BF5DF
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(255)</a:DataType>
+<a:Length>255</a:Length>
+</o:Column><o:Column Id="o40221">
+<a:ObjectID>52CDEA95-DC21-5189-8228-81395E19F317</a:ObjectID>
+<a:Name>抽取源ID</a:Name>
+<a:Code>source_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>自拉抽取源 ID，可得时保存</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1FE5917C-3701-59FD-9C1F-83FD0DE953BC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40222">
+<a:ObjectID>E0F79C07-5AC4-5780-ACA4-109299C6D991</a:ObjectID>
+<a:Name>可关联恢复</a:Name>
+<a:Code>correlatable</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>是否可按同任务同可靠键关联后续 success/skip</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 4201D1C5-5F3F-5C97-A078-E864C911F822
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40223">
+<a:ObjectID>A2E0ACBE-9CAE-5B27-94C3-14368B8CECAA</a:ObjectID>
+<a:Name>恢复状态</a:Name>
+<a:Code>recovery_state</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>实例最新状态：unrecovered/recovered/uncorrelatable/unknown；组内状态见关联表</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 99EC9C73-B3A8-5C1D-A431-C560C16634B0
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:DefaultValue>unknown</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40224">
+<a:ObjectID>CBF86DC6-BEF9-5558-9B07-77B185F540E0</a:ObjectID>
+<a:Name>首次失败时间</a:Name>
+<a:Code>first_failure_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>首次失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 158A0D88-79D4-5ED3-B0B4-184CF018CDF2
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40225">
+<a:ObjectID>2506396D-39A0-586B-951D-6A7250DA8E82</a:ObjectID>
+<a:Name>最近失败时间</a:Name>
+<a:Code>last_failure_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 58300243-D14F-5627-905A-0D3591782103
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40226">
+<a:ObjectID>C4F2CB27-1E1F-5783-9724-3F87F188048C</a:ObjectID>
+<a:Name>失败次数</a:Name>
+<a:Code>failure_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>累计失败事件数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 427C3DE6-324A-5188-AC07-BEF019730A12
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40227">
+<a:ObjectID>6C1CA198-3543-5D1C-8679-9A2493B24085</a:ObjectID>
+<a:Name>最近问题组ID</a:Name>
+<a:Code>last_group_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近失败问题组；不是唯一归属</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1024222A-2449-5212-B536-E508C7EF4681
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40228">
+<a:ObjectID>4B16133A-F825-5DF1-ACA8-29C7C47B5281</a:ObjectID>
+<a:Name>最近日志ID</a:Name>
+<a:Code>last_log_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近失败事件 ID</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG BBF7413D-E214-5E8D-BEE1-1BDBF9E1B297
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40229">
+<a:ObjectID>2DDC60CE-FE16-57EB-A559-8335577421A1</a:ObjectID>
+<a:Name>恢复时间</a:Name>
+<a:Code>recovered_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>最近恢复时间；重新失败时清空，历史恢复事件仍保留</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2F2D0DF0-F600-538A-A5D4-C03036CDE321
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40230">
+<a:ObjectID>9484CF8E-D3E2-518E-AF03-A4DD97827CF0</a:ObjectID>
+<a:Name>恢复台账ID</a:Name>
+<a:Code>recovery_idem_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>恢复依据的 syn_idem.id</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 6A70F931-0F55-5D5A-8C2B-6FB6FD1B99BE
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40231">
+<a:ObjectID>019A5058-B496-5F40-A907-2A83A4631ABE</a:ObjectID>
+<a:Name>恢复结论</a:Name>
+<a:Code>recovery_verdict</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>恢复结论：0=success，1=skip</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG CA029A2B-228B-5A8C-8DA8-11B6D8E7E7E9
+DAT 1797307200</a:History>
+<a:DataType>INT2</a:DataType>
+<a:Length>2</a:Length>
+</o:Column><o:Column Id="o40232">
+<a:ObjectID>67614709-2250-59D5-BEE0-984E4C9A6FAD</a:ObjectID>
+<a:Name>恢复分类码</a:Name>
+<a:Code>recovery_code</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>恢复分类码</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8DB043C2-5303-50BB-8189-098C912DD7AE
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+</o:Column><o:Column Id="o40233">
+<a:ObjectID>9B0F4020-9EB6-5DD1-97C5-37386E7DB530</a:ObjectID>
+<a:Name>证据完整标记</a:Name>
+<a:Code>evidence_complete</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>证据是否完整；历史实例为 false</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 3CC645A9-6F88-562F-8610-50246B516400
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40234">
+<a:ObjectID>584582A2-7D3E-5938-902C-00309014F1A6</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8A5BE7EE-533C-5BC2-B6BC-A4D03012E49C
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40235">
+<a:ObjectID>31350680-4BDE-519A-8A14-1FC60D636F40</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1D97CBE9-61D8-5F90-B490-E6C5645A45C6
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40236">
+<a:ObjectID>1D98D934-C377-5962-9A57-A2EB0EAF00EC</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG EBC1F214-48C1-517C-BF1D-99C288092FE8
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40237">
+<a:ObjectID>77B9FBEB-475E-5C30-9234-F663AB048C76</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2EB4F9C8-6422-5620-8429-3BF03D9C21CC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column></c:Columns>
+<c:Keys><o:Key Id="o40238">
+<a:ObjectID>32F7FF0B-041A-5958-B3A2-FB52CF4F80A4</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40215"/></c:Key.Columns>
+</o:Key><o:Key Id="o40239">
+<a:ObjectID>4FDCF672-4C5B-5EA6-93F5-2EFFBEF40C2D</a:ObjectID>
+<a:Name>task_id_and_instance_key</a:Name>
+<a:Code>任务ID与实例键</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40216"/><o:Column Ref="o40218"/></c:Key.Columns>
+</o:Key></c:Keys>
+<c:Indexes><o:Index Id="o40240">
+<a:ObjectID>3A7FA7C4-0787-5071-8D48-02109B2FD916</a:ObjectID>
+<a:Name>syn_error_instance_PK</a:Name>
+<a:Code>syn_error_instance_PK</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40238"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40241">
+<a:ObjectID>19D601E2-516E-52ED-B077-5B7A191B1814</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40215"/></c:Column>
+<c:Elements><o:Column Ref="o40215"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40242">
+<a:ObjectID>278A700B-2794-5726-B0DD-C1B9C94AF997</a:ObjectID>
+<a:Name>ak_任务ID与实例键_syn_error_instance</a:Name>
+<a:Code>ak_任务ID与实例键_syn_error_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40239"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40243">
+<a:ObjectID>FDFFCE8F-7321-59B7-8DBC-CA7B80176768</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40216"/></c:Column>
+<c:Elements><o:Column Ref="o40216"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40244">
+<a:ObjectID>F7D2F548-E44D-59AB-90E0-4BADF2B8EAA0</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40218"/></c:Column>
+<c:Elements><o:Column Ref="o40218"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40245">
+<a:ObjectID>2D8DC4F8-6E6D-56BF-8C14-FEC3B866853C</a:ObjectID>
+<a:Name>idx_syn_error_instance_last_failure</a:Name>
+<a:Code>idx_syn_error_instance_last_failure</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40246">
+<a:ObjectID>CBB31059-E3D4-5625-9E8E-9FCFB03B5825</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40225"/></c:Column>
+<c:Elements><o:Column Ref="o40225"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40247">
+<a:ObjectID>8BE8C99E-53E0-5ADA-9960-9547050F2EFC</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40223"/></c:Column>
+<c:Elements><o:Column Ref="o40223"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40248">
+<a:ObjectID>D06665D3-5B9E-5E94-AEE7-7470ED87D0A7</a:ObjectID>
+<a:Name>idx_syn_error_instance_record_key</a:Name>
+<a:Code>idx_syn_error_instance_record_key</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40249">
+<a:ObjectID>1D68FB48-7D79-5628-AFDC-2C3B3DBE63BB</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40216"/></c:Column>
+<c:Elements><o:Column Ref="o40216"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40250">
+<a:ObjectID>380488AB-1A5B-5B9F-B95F-7C9D63CADA44</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40219"/></c:Column>
+<c:Elements><o:Column Ref="o40219"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40251">
+<a:ObjectID>1F21F6EA-A23A-5512-83D4-21E3DEBEE8CD</a:ObjectID>
+<a:Name>idx_syn_error_instance_source</a:Name>
+<a:Code>idx_syn_error_instance_source</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40252">
+<a:ObjectID>1F919062-A859-58BB-BA98-33EA166FE22A</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40221"/></c:Column>
+<c:Elements><o:Column Ref="o40221"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40253">
+<a:ObjectID>978A0094-D9B0-5D98-AC2C-824F53E0FCD6</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40220"/></c:Column>
+<c:Elements><o:Column Ref="o40220"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index></c:Indexes>
+<c:PrimaryKey><o:Key Ref="o40238"/></c:PrimaryKey>
+</o:Table><o:Table Id="o40254">
+<a:ObjectID>741B22CF-6934-53BC-A5DA-9BE9E09B0C0F</a:ObjectID>
+<a:Name>问题组实例关系</a:Name>
+<a:Code>syn_error_group_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>问题组与实例的多对多关系：每个组独立维护恢复状态，其他键成功不会批量恢复。</a:Comment>
+<a:GlobalObjectID/>
+<a:TotalSavingCurrency/>
+<c:Columns><o:Column Id="o40255">
+<a:ObjectID>FA4B8D14-D8D6-5C78-BBBB-BEE9E280BA02</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>ID；运行时由 idworker 生成，历史回填使用专用正 int8 序列</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG C1EB730A-66ED-5632-83BD-15221E0F31E9
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40256">
+<a:ObjectID>3D45AEDB-ED45-59DF-A4ED-CAA757BDB657</a:ObjectID>
+<a:Name>问题组ID</a:Name>
+<a:Code>group_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>问题组 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG A2E554EC-B125-5CAD-A0D1-5F058BA7BB40
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40257">
+<a:ObjectID>5DB65B92-0AAB-5D31-B6B4-33CB46E61F39</a:ObjectID>
+<a:Name>实例ID</a:Name>
+<a:Code>instance_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>数据实例 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 09EBC8FE-1665-54A9-B829-6E73B176D886
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40258">
+<a:ObjectID>94C49163-0FC4-5A38-AC59-706EE7C8531F</a:ObjectID>
+<a:Name>任务ID</a:Name>
+<a:Code>task_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>任务 ID，冗余用于筛选</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG CAE9BCD9-AC1E-54DC-993A-1A5AC61D2EEC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40259">
+<a:ObjectID>1FE25F3E-564B-51CC-A474-51B2B97A562E</a:ObjectID>
+<a:Name>组内恢复状态</a:Name>
+<a:Code>recovery_state</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内状态：unrecovered/recovered/uncorrelatable/unknown</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 99EC9C73-B3A8-5C1D-A431-C560C16634B0
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:DefaultValue>unknown</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40260">
+<a:ObjectID>9E547376-90B0-523E-B59B-12C953DD925D</a:ObjectID>
+<a:Name>组内首次失败</a:Name>
+<a:Code>first_failure_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内首次失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 158A0D88-79D4-5ED3-B0B4-184CF018CDF2
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40261">
+<a:ObjectID>7CF56E10-46C4-5584-B63D-430F779E2D47</a:ObjectID>
+<a:Name>组内最近失败</a:Name>
+<a:Code>last_failure_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内最近失败时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 58300243-D14F-5627-905A-0D3591782103
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40262">
+<a:ObjectID>234FE4CE-A9DF-5377-9099-55A76FF27B5B</a:ObjectID>
+<a:Name>组内失败次数</a:Name>
+<a:Code>failure_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>该实例在该组的失败事件数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 427C3DE6-324A-5188-AC07-BEF019730A12
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40263">
+<a:ObjectID>9EF21650-CC63-5CF3-818D-D1BF5D586701</a:ObjectID>
+<a:Name>恢复时间</a:Name>
+<a:Code>recovered_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内最近恢复时间</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2F2D0DF0-F600-538A-A5D4-C03036CDE321
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40264">
+<a:ObjectID>D81E74CC-5F20-5EA7-AF96-EE0EE8B11A89</a:ObjectID>
+<a:Name>恢复事件ID</a:Name>
+<a:Code>recovery_event_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>恢复事件 delivery_log.id</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 54AD545E-1306-5276-AEC2-203AAE35AD9E
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40265">
+<a:ObjectID>EB224531-F2DB-535F-8797-1C9C56BC18C5</a:ObjectID>
+<a:Name>证据完整标记</a:Name>
+<a:Code>evidence_complete</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>组内关系证据是否完整</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 3CC645A9-6F88-562F-8610-50246B516400
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>false</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40266">
+<a:ObjectID>A6FA7408-5211-5DA4-984F-F59C4C0A3163</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8A5BE7EE-533C-5BC2-B6BC-A4D03012E49C
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40267">
+<a:ObjectID>63F542BC-19DE-55E5-A974-50F254674B99</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1D97CBE9-61D8-5F90-B490-E6C5645A45C6
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40268">
+<a:ObjectID>3338424B-F2CD-52B3-825C-18F721DA3305</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG EBC1F214-48C1-517C-BF1D-99C288092FE8
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40269">
+<a:ObjectID>CCFAFE7F-C2D1-50CB-B899-87D13D41619A</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2EB4F9C8-6422-5620-8429-3BF03D9C21CC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column></c:Columns>
+<c:Keys><o:Key Id="o40270">
+<a:ObjectID>5758A6F5-D7DB-5377-A3B9-8EB0910A93FC</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40255"/></c:Key.Columns>
+</o:Key><o:Key Id="o40271">
+<a:ObjectID>B78CF694-0143-58A2-BC2F-EC47E4C87432</a:ObjectID>
+<a:Name>group_id_and_instance_id</a:Name>
+<a:Code>问题组与实例</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40256"/><o:Column Ref="o40257"/></c:Key.Columns>
+</o:Key></c:Keys>
+<c:Indexes><o:Index Id="o40272">
+<a:ObjectID>8F9DDF4D-C57C-57C3-9920-13D693DCE15A</a:ObjectID>
+<a:Name>syn_error_group_instance_PK</a:Name>
+<a:Code>syn_error_group_instance_PK</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40270"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40273">
+<a:ObjectID>14F0AC35-7698-573D-A0BE-A8A016651980</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40255"/></c:Column>
+<c:Elements><o:Column Ref="o40255"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40274">
+<a:ObjectID>3E15A3DF-552E-5968-ABDE-715ADC7D4E19</a:ObjectID>
+<a:Name>ak_问题组与实例_syn_error_group_instance</a:Name>
+<a:Code>ak_问题组与实例_syn_error_group_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40271"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40275">
+<a:ObjectID>C066400A-2EC6-5F00-A418-BCCBEFAEFF77</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40256"/></c:Column>
+<c:Elements><o:Column Ref="o40256"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40276">
+<a:ObjectID>3B219AFD-44D3-57FD-87C6-188F2170C288</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40257"/></c:Column>
+<c:Elements><o:Column Ref="o40257"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40277">
+<a:ObjectID>C4156ADD-B652-5C8A-8C72-B1DF4C73F7C2</a:ObjectID>
+<a:Name>idx_syn_egi_group_state</a:Name>
+<a:Code>idx_syn_egi_group_state</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40278">
+<a:ObjectID>DF4E880A-4D36-54C4-961B-85773EC39FCE</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40256"/></c:Column>
+<c:Elements><o:Column Ref="o40256"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40279">
+<a:ObjectID>288CCC98-3D55-5931-8CA5-FD0CF181790D</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40259"/></c:Column>
+<c:Elements><o:Column Ref="o40259"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40280">
+<a:ObjectID>FE03443B-B6D0-5E24-A88F-BDA8E749C126</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40261"/></c:Column>
+<c:Elements><o:Column Ref="o40261"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40281">
+<a:ObjectID>51AEEE7C-EF52-53B1-978D-F98E2ACF2BDA</a:ObjectID>
+<a:Name>idx_syn_egi_instance</a:Name>
+<a:Code>idx_syn_egi_instance</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40282">
+<a:ObjectID>6CC39FCF-2E28-56EC-9C9D-1C53695838C0</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40257"/></c:Column>
+<c:Elements><o:Column Ref="o40257"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40283">
+<a:ObjectID>CA9F1133-60D0-5F79-A312-3F81DE1D8F3A</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40256"/></c:Column>
+<c:Elements><o:Column Ref="o40256"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40284">
+<a:ObjectID>8DC612DB-B0DA-5487-BF54-36862D402AAF</a:ObjectID>
+<a:Name>idx_syn_egi_task</a:Name>
+<a:Code>idx_syn_egi_task</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40285">
+<a:ObjectID>A8A71782-8E1F-5C94-A925-5F514762ED3A</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40258"/></c:Column>
+<c:Elements><o:Column Ref="o40258"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index></c:Indexes>
+<c:PrimaryKey><o:Key Ref="o40270"/></c:PrimaryKey>
+</o:Table><o:Table Id="o40286">
+<a:ObjectID>90E7BBFF-05BE-50C2-B119-5867A5D4D604</a:ObjectID>
+<a:Name>抽取运行历史</a:Name>
+<a:Code>syn_source_run</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>数据抽取运行历史：成功、取数失败、投递受阻、跳过和并发中断均留痕；游标 last_error 仅保留最新摘要。</a:Comment>
+<a:GlobalObjectID/>
+<a:TotalSavingCurrency/>
+<c:Columns><o:Column Id="o40287">
+<a:ObjectID>9BC06716-7AA1-5424-BFAC-B5B89EC8015E</a:ObjectID>
+<a:Name>ID</a:Name>
+<a:Code>id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>ID，由 idworker 生成</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG C1EB730A-66ED-5632-83BD-15221E0F31E9
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40288">
+<a:ObjectID>598AF91D-A069-5F0A-90C4-9BB7B91AA6AE</a:ObjectID>
+<a:Name>抽取源ID</a:Name>
+<a:Code>source_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>抽取源 ID（弱引用）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1FE5917C-3701-59FD-9C1F-83FD0DE953BC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40289">
+<a:ObjectID>48716BD7-673D-537A-BB18-C442D6FCA0C7</a:ObjectID>
+<a:Name>抽取源名称</a:Name>
+<a:Code>source_name</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>抽取源名称快照</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG FB08B291-0DFB-5F64-9B27-DA32BAF1C6C1
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(100)</a:DataType>
+<a:Length>100</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40290">
+<a:ObjectID>26755267-3532-5A47-8195-68D01EFE98AA</a:ObjectID>
+<a:Name>虚拟topic</a:Name>
+<a:Code>topic</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>虚拟 topic</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 0D3964AB-8C21-58CF-A5A9-09B5925BF5DF
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(255)</a:DataType>
+<a:Length>255</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40291">
+<a:ObjectID>9437F288-111F-5DC1-8D45-FCCFA882D9B1</a:ObjectID>
+<a:Name>运行类型</a:Name>
+<a:Code>run_type</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>运行类型：sql_cursor/sql_snapshot/http</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG E5FB30F0-BF74-5AE7-8BE1-8580B46A0793
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40292">
+<a:ObjectID>C9CD86D6-B109-51A1-924D-D4C35136BFB4</a:ObjectID>
+<a:Name>运行状态</a:Name>
+<a:Code>status</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>状态：success/failed/stalled/skipped/concurrent</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 4C1288D9-A698-52F3-83DA-59E2F564614D
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(20)</a:DataType>
+<a:Length>20</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40293">
+<a:ObjectID>EDA656FF-74AD-5F07-BA06-9F2B95C4E23C</a:ObjectID>
+<a:Name>开始时间</a:Name>
+<a:Code>started_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本轮开始时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 539375B9-A94C-5F18-8CC5-FE5949B5679C
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40294">
+<a:ObjectID>78190632-C389-57B4-AECD-E28B5CDA6418</a:ObjectID>
+<a:Name>结束时间</a:Name>
+<a:Code>finished_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本轮结束时间，毫秒；异常中断可为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 6759CB8D-5A9F-5128-AAE5-703413523BB5
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40295">
+<a:ObjectID>42894E28-2461-5879-ADF9-F55BD78B887F</a:ObjectID>
+<a:Name>耗时</a:Name>
+<a:Code>duration_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>耗时，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 15FE6726-686F-5E67-8951-AFBCA3F702D0
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40296">
+<a:ObjectID>D1BC1359-8C5B-5969-AA43-BF42BC1DB5D5</a:ObjectID>
+<a:Name>取到行数</a:Name>
+<a:Code>rows_fetched</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>本轮取到的行数（快照多批为累计）</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 5E5E03D8-F014-5877-900E-05D0B8F64E13
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40297">
+<a:ObjectID>25431F69-5F5D-59EF-B778-CD9825C60336</a:ObjectID>
+<a:Name>推进行数</a:Name>
+<a:Code>rows_advanced</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>实际越过水位的行数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 52D0A9ED-D8DA-520E-9B87-4A06037716C2
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40298">
+<a:ObjectID>CA4E4D27-6980-5815-BE30-9A18749C6673</a:ObjectID>
+<a:Name>成功数</a:Name>
+<a:Code>success_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>success 结论数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 14ECE28A-78BB-5A90-977C-08ECADF57C51
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40299">
+<a:ObjectID>D3943FE2-DC86-5AEB-879D-6D7491A45738</a:ObjectID>
+<a:Name>跳过数</a:Name>
+<a:Code>skip_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>skip 结论数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG E769BF13-288F-59E1-9405-51BA2F301947
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40300">
+<a:ObjectID>4AF27B70-16E4-5A90-9677-1C009E6A0FFC</a:ObjectID>
+<a:Name>致命失败数</a:Name>
+<a:Code>fatal_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>fatal 结论数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 16EE0490-C248-5BE5-B7F0-73E36174A1F5
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40301">
+<a:ObjectID>F644B67E-7196-5A24-A539-B5509F0F493D</a:ObjectID>
+<a:Name>可重试失败数</a:Name>
+<a:Code>retriable_count</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>retriable 结论数</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 0F001CEF-14A2-5372-B19E-CE499399BAF6
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:DefaultValue>0</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40302">
+<a:ObjectID>F7CA9D27-B0B2-57CE-AB2A-941235088943</a:ObjectID>
+<a:Name>运行前水位</a:Name>
+<a:Code>position_before</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>运行前水位</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG F7058D6C-E31D-57D8-8C29-DC29FF5E1FE4
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column><o:Column Id="o40303">
+<a:ObjectID>3C327873-41C0-51F3-94F4-DAE3199792C9</a:ObjectID>
+<a:Name>运行后水位</a:Name>
+<a:Code>position_after</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>运行后水位；并发未推进时为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG BACFC07B-C5BD-5BEB-BD14-2A6CFE34E4A1
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column><o:Column Id="o40304">
+<a:ObjectID>E379D56C-F094-558B-9C0D-81A8CCB4BA53</a:ObjectID>
+<a:Name>错误码</a:Name>
+<a:Code>error_code</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>取数/受阻错误码</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 519B82EB-363B-5AA6-928F-3BB6F33B8900
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+</o:Column><o:Column Id="o40305">
+<a:ObjectID>DB636047-338E-5DF4-BF22-7C41FFB90399</a:ObjectID>
+<a:Name>错误族</a:Name>
+<a:Code>error_family</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>错误族；无错误为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 464F4910-597D-54E1-BD48-3C8A1DE1F2B1
+DAT 1797307200</a:History>
+<a:DataType>VARCHAR(64)</a:DataType>
+<a:Length>64</a:Length>
+</o:Column><o:Column Id="o40306">
+<a:ObjectID>C29C0D6C-A2C2-57C2-B45B-29A24B654E50</a:ObjectID>
+<a:Name>错误详情</a:Name>
+<a:Code>error_detail</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>完整取数错误或投递受阻摘要</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 73DA5EED-33BE-5C18-8E7A-AA26D0323D33
+DAT 1797307200</a:History>
+<a:DataType>TEXT</a:DataType>
+</o:Column><o:Column Id="o40307">
+<a:ObjectID>02CC1756-7304-59BF-B3A8-33EE99C69720</a:ObjectID>
+<a:Name>问题组ID</a:Name>
+<a:Code>group_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>对应抽取问题组 ID；无错误为空</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG A2E554EC-B125-5CAD-A0D1-5F058BA7BB40
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+</o:Column><o:Column Id="o40308">
+<a:ObjectID>0B5B4658-B4BB-52F9-A150-C8D32956CB00</a:ObjectID>
+<a:Name>证据完整标记</a:Name>
+<a:Code>evidence_complete</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>运行证据是否完整</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 3CC645A9-6F88-562F-8610-50246B516400
+DAT 1797307200</a:History>
+<a:DataType>BOOL</a:DataType>
+<a:DefaultValue>true</a:DefaultValue>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40309">
+<a:ObjectID>FEA9B827-6465-50CA-B284-28BFAF7A8C6D</a:ObjectID>
+<a:Name>创建者ID</a:Name>
+<a:Code>creater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 8A5BE7EE-533C-5BC2-B6BC-A4D03012E49C
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40310">
+<a:ObjectID>9501473A-7204-51D7-8772-E1C03269ACCF</a:ObjectID>
+<a:Name>创建时间戳</a:Name>
+<a:Code>create_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>创建时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 1D97CBE9-61D8-5F90-B490-E6C5645A45C6
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40311">
+<a:ObjectID>1E8BB4DE-1F5D-5626-A900-663D7BB5D9FC</a:ObjectID>
+<a:Name>更新者ID</a:Name>
+<a:Code>updater_id</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新者 ID，系统写入为 0</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG EBC1F214-48C1-517C-BF1D-99C288092FE8
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column><o:Column Id="o40312">
+<a:ObjectID>8606667B-B328-527B-B397-B62B91DFC104</a:ObjectID>
+<a:Name>更新时间戳</a:Name>
+<a:Code>update_ms</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment>更新时间，毫秒</a:Comment>
+<a:GlobalObjectID/>
+<a:History>ORG 2EB4F9C8-6422-5620-8429-3BF03D9C21CC
+DAT 1797307200</a:History>
+<a:DataType>INT8</a:DataType>
+<a:Length>8</a:Length>
+<a:Column.Mandatory>1</a:Column.Mandatory>
+</o:Column></c:Columns>
+<c:Keys><o:Key Id="o40313">
+<a:ObjectID>1A27E2E4-CC6D-54E6-8E0C-AD7C6743F69A</a:ObjectID>
+<a:Name>Identifier_1</a:Name>
+<a:Code>Identifier_1</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Key.Columns><o:Column Ref="o40287"/></c:Key.Columns>
+</o:Key></c:Keys>
+<c:Indexes><o:Index Id="o40314">
+<a:ObjectID>2B77CC03-0908-531A-8A2B-F242CF770D85</a:ObjectID>
+<a:Name>syn_source_run_PK</a:Name>
+<a:Code>syn_source_run_PK</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<a:Unique>1</a:Unique>
+<c:LinkedObject><o:Key Ref="o40313"/></c:LinkedObject>
+<c:IndexColumns><o:IndexColumn Id="o40315">
+<a:ObjectID>C3DE1117-6DF4-538B-9BF7-3FCFF63DB02D</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40287"/></c:Column>
+<c:Elements><o:Column Ref="o40287"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40316">
+<a:ObjectID>3B163459-318A-58ED-9CCA-47197F5B9CBB</a:ObjectID>
+<a:Name>idx_syn_source_run_source_start</a:Name>
+<a:Code>idx_syn_source_run_source_start</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40317">
+<a:ObjectID>FE9B28B7-FC87-55EB-8E3B-E1E60CA0723F</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40288"/></c:Column>
+<c:Elements><o:Column Ref="o40288"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40318">
+<a:ObjectID>5C524919-ADCC-5F7F-863F-325899BBA923</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40293"/></c:Column>
+<c:Elements><o:Column Ref="o40293"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40319">
+<a:ObjectID>C2D5F8C1-3558-583F-8503-88E626BBEED0</a:ObjectID>
+<a:Name>idx_syn_source_run_status_start</a:Name>
+<a:Code>idx_syn_source_run_status_start</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40320">
+<a:ObjectID>D7524756-BC94-5D56-94E5-958A65BBC09E</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40292"/></c:Column>
+<c:Elements><o:Column Ref="o40292"/></c:Elements>
+</o:IndexColumn><o:IndexColumn Id="o40321">
+<a:ObjectID>CB4E4FC6-C5DA-5CB6-B944-1CB711847B65</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40293"/></c:Column>
+<c:Elements><o:Column Ref="o40293"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index><o:Index Id="o40322">
+<a:ObjectID>6D6E29B3-F69D-5D74-BDC7-596B9CBDA466</a:ObjectID>
+<a:Name>idx_syn_source_run_group</a:Name>
+<a:Code>idx_syn_source_run_group</a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:IndexColumns><o:IndexColumn Id="o40323">
+<a:ObjectID>726BC8AD-A96E-5E95-9965-372ED2AEA17C</a:ObjectID>
+<a:Name></a:Name>
+<a:Code></a:Code>
+<a:CreationDate>1797307200</a:CreationDate>
+<a:Creator>张柏子</a:Creator>
+<a:ModificationDate>1797307200</a:ModificationDate>
+<a:Modifier>张柏子</a:Modifier>
+<a:Comment></a:Comment>
+<a:GlobalObjectID/>
+<c:Column><o:Column Ref="o40307"/></c:Column>
+<c:Elements><o:Column Ref="o40307"/></c:Elements>
+</o:IndexColumn></c:IndexColumns>
+</o:Index></c:Indexes>
+<c:PrimaryKey><o:Key Ref="o40313"/></c:PrimaryKey>
 </o:Table>
 </c:Tables>
 <c:References>

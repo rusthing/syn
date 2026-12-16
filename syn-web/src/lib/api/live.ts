@@ -31,6 +31,7 @@ import type {
   DatasourceTestInput,
   DatasourceTestResult,
   Delivery,
+  DeliveryQuery,
   IdemRecord,
   Op,
   Overview,
@@ -184,6 +185,16 @@ interface WireDelivery {
   responseBody?: string | null;
   createMs: string;
   detail?: string | null;
+  groupId?: string | null;
+  instanceId?: string | null;
+  taskVersion?: number | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  sourceRunId?: string | null;
+  sourcePartition?: number | null;
+  sourceOffset?: number | string | null;
+  errorFamily?: string | null;
+  evidenceComplete?: boolean | null;
 }
 
 interface WireIdem {
@@ -389,6 +400,16 @@ function toDelivery(v: WireDelivery): Delivery {
     response_body: v.responseBody ?? null,
     create_ms: v.createMs,
     detail: v.detail ?? null,
+    group_id: v.groupId ?? null,
+    instance_id: v.instanceId ?? null,
+    task_version: v.taskVersion ?? null,
+    source_type: v.sourceType ?? null,
+    source_id: v.sourceId ?? null,
+    source_run_id: v.sourceRunId ?? null,
+    source_partition: v.sourcePartition ?? null,
+    source_offset: v.sourceOffset ?? null,
+    error_family: v.errorFamily ?? null,
+    evidence_complete: v.evidenceComplete ?? null,
   };
 }
 
@@ -650,16 +671,6 @@ export const liveSources = {
     }).then(toSource),
 };
 
-export interface DeliveryQuery {
-  task_name?: string;
-  verdict?: Verdict;
-  keyword?: string;
-  pageNum?: number;
-  pageSize?: number;
-  /** 排序，`列名:asc|desc`；缺省按 create_ms desc */
-  _orderBy?: string;
-}
-
 export const liveDeliveries = {
   page: (query: DeliveryQuery = {}): Promise<Page<Delivery>> =>
     request<WirePage<WireDelivery>>("/syn/delivery/page", {
@@ -667,6 +678,17 @@ export const liveDeliveries = {
       query: {
         keyword: query.keyword,
         taskName: query.task_name,
+        taskId: query.task_id,
+        sourceId: query.source_id,
+        stage: query.stage,
+        code: query.code,
+        errorFamily: query.error_family,
+        startMs: query.start_ms,
+        endMs: query.end_ms,
+        sourcePartition: query.source_partition,
+        sourceOffset: query.source_offset,
+        recordKey: query.record_key,
+        evidenceComplete: query.evidence_complete,
         verdict: query.verdict,
         pageNum: query.pageNum,
         pageSize: query.pageSize,

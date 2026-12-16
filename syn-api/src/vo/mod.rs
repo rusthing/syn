@@ -17,6 +17,7 @@
 mod syn_canvas_layout_vo;
 mod syn_datasource_vo;
 mod syn_delivery_vo;
+mod syn_error_vo;
 mod syn_idem_vo;
 mod syn_overview_vo;
 mod syn_panel_vo;
@@ -27,6 +28,10 @@ mod syn_task_vo;
 pub use syn_canvas_layout_vo::SynCanvasLayoutVo;
 pub use syn_datasource_vo::{SynDatasourceTestVo, SynDatasourceVo};
 pub use syn_delivery_vo::SynDeliveryVo;
+pub use syn_error_vo::{
+    SynErrorEventVo, SynErrorGroupVo, SynErrorInstanceVo, SynErrorOverviewVo, SynErrorTopGroupVo,
+    SynSourceRunVo,
+};
 pub use syn_idem_vo::SynIdemVo;
 pub use syn_overview_vo::{SynOverviewFailureVo, SynOverviewHourVo, SynOverviewVo};
 pub use syn_panel_vo::{

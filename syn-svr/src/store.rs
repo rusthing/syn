@@ -96,6 +96,7 @@ pub async fn reload() -> anyhow::Result<usize> {
         // 身份与名字始终取列：spec 里没有这两项
         task.id = row.id;
         task.name = name.clone();
+        task.version = row.version;
         if let Err(issues) = task.validate() {
             let detail = issues
                 .iter()

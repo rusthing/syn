@@ -45,6 +45,9 @@ pub struct TaskSpec {
     /// 任务名称，加载时注入，只用于日志与结果回显
     #[serde(skip)]
     pub name: String,
+    /// 任务配置版本，加载时注入；0 表示运行上下文缺失，不向 spec JSON 写入
+    #[serde(skip, default)]
+    pub version: i32,
     /// 来源 topic（sink 侧 `topics` 里的名字）
     pub topic: String,
     /// 同一主题内的排序值，升序；首个命中即停

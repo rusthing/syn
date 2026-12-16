@@ -69,7 +69,8 @@ pub async fn sync(Path(topic): Path<String>, headers: HeaderMap, body: Bytes) ->
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let outcome = svc::handle(&topic, &record, idem_key).await;
+    let source = svc::SourceContext::from_headers(&headers);
+    let outcome = svc::sync_svc::handle_with_source(&topic, &record, idem_key, source).await;
     reply(
         outcome.http_status(),
         outcome.verdict.as_str(),

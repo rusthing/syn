@@ -137,4 +137,13 @@ pub struct SynSourcePullVo {
     pub stalled: Option<String>,
     /// 仅全量源（快照 / http）：本轮结束后是否已经拉完。`null` = 不适用（游标增量）
     pub full_done: Option<bool>,
+    /// 本轮实际取到的行数（可能大于越过水位的 rows）；仅用于内部运行审计与服务间传递，
+    /// 不进入拉取接口 JSON，避免改变既有响应契约。
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub fetched_rows: u64,
+    /// 是否在源库/HTTP 取数阶段失败；仅用于内部运行状态分类，不进入响应 JSON。
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub fetch_failed: bool,
 }

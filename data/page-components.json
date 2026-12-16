@@ -3,6 +3,7 @@
   "components": [
     "datasources",
     "deliveries",
+    "error-analysis",
     "idem",
     "overview",
     "playground",

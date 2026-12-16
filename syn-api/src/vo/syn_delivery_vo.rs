@@ -62,4 +62,24 @@ pub struct SynDeliveryVo {
     pub create_ms: U64,
     /// 补充说明（失败详情）。台账行恒为 `null`
     pub detail: Option<String>,
+    /// 归因问题组；台账行与未归并历史/降级行为空
+    pub group_id: Option<U64>,
+    /// 数据实例；台账行与无法建立实例的行为空
+    pub instance_id: Option<U64>,
+    /// 失败时任务版本；历史缺失为空
+    pub task_version: Option<i32>,
+    /// 来源类型：kafka/sql/http；台账行为空
+    pub source_type: Option<String>,
+    /// 自拉抽取源 ID
+    pub source_id: Option<U64>,
+    /// 自拉本轮运行 ID
+    pub source_run_id: Option<U64>,
+    /// Kafka 分区；缺失为空，不伪造 0
+    pub source_partition: Option<i32>,
+    /// Kafka offset；缺失为空
+    pub source_offset: Option<i64>,
+    /// 稳定错误族；台账行为空，历史失败为 legacy
+    pub error_family: Option<String>,
+    /// 证据是否完整；台账行不适用，为空
+    pub evidence_complete: Option<bool>,
 }

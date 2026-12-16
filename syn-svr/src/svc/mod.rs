@@ -9,6 +9,9 @@
 mod syn_canvas_layout_svc;
 mod syn_datasource_svc;
 mod syn_delivery_svc;
+pub(crate) mod error_analysis;
+mod syn_error_query_svc;
+pub(crate) mod idem_key;
 mod syn_idem_svc;
 mod syn_overview_svc;
 mod syn_panel_svc;
@@ -16,11 +19,13 @@ mod syn_retention_svc;
 mod syn_service_svc;
 mod syn_source_svc;
 mod syn_task_svc;
-mod sync_svc;
+pub mod sync_svc;
 
 pub use syn_canvas_layout_svc::SynCanvasLayoutSvc;
 pub use syn_datasource_svc::SynDatasourceSvc;
 pub use syn_delivery_svc::SynDeliverySvc;
+pub use error_analysis::SourceContext;
+pub use syn_error_query_svc::SynErrorQuerySvc;
 pub use syn_idem_svc::SynIdemSvc;
 pub use syn_overview_svc::SynOverviewSvc;
 pub use syn_panel_svc::SynPanelSvc;

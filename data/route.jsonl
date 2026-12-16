@@ -5,7 +5,15 @@
 {"m":"GET","p":"/syn/datasource/list","a":"authz","g":"004001003"}
 {"m":"GET","p":"/syn/datasource/page","a":"authz","g":"004001003"}
 {"m":"GET","p":"/syn/datasource/{id}","a":"authz","g":"004001003"}
+{"m":"GET","p":"/syn/delivery/error-overview","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/delivery/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-group/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-group/{id}","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-group/{id}/instance/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-instance/{id}","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-instance/{id}/event/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/delivery/log/{id}","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/source-run/page","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/idem/page","a":"authz","g":"004003002"}
 {"m":"GET","p":"/syn/overview","a":"authz","g":"004002003"}
 {"m":"GET","p":"/syn/panel/export","a":"authz","g":"004004001"}

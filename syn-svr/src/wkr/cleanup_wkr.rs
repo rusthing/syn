@@ -43,10 +43,8 @@ impl JobxTaskHandler for CleanupHandler {
     async fn handle(&self, _task: &JobxTaskVo) -> anyhow::Result<String> {
         let days = RETENTION_DAYS.load(Ordering::Relaxed);
         let batch = BATCH_SIZE.load(Ordering::Relaxed);
-        let (idem, delivery) = SynRetentionSvc::cleanup(days, batch).await?;
-        Ok(format!(
-            "保留 {days} 天，每批 {batch} 条，清理幂等台账 {idem} 条、投递明细 {delivery} 条"
-        ))
+        let counts = SynRetentionSvc::cleanup(days, batch).await?;
+        Ok(counts.summary(days, batch))
     }
 }
 

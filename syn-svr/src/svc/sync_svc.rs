@@ -13,6 +13,10 @@
 //! （success / skip）。失败结论不记账，因为重投本来就该再试一次；把 retriable
 //! 记下来再原样返回，等于让这条记录永远不会被重试。
 //!
+//! 键不是 sink 给的原值，而是「原值 + 事件内容指纹」（见 [`super::idem_key`]）：
+//! sink 给的是 `topic-partition-offset`，topic 重建后 offset 会从 0 重来，只按
+//! offset 判重会把新事件当成旧事件跳过（2026-12-16 懋特 beacon 删除丢批即此因）。
+//!
 //! 失败 / 重试的明细另落 `syn_delivery_log`（见 [`record_failure`]）：那张表只增不改，
 //! 用于回答「在哪一段失败、为什么、下游回了什么、花了多久」，与幂等台账互不干扰。
 //!
@@ -35,6 +39,7 @@ use crate::mo::syn_idem::ActiveModel as IdemActive;
 use crate::mo::syn_idem::Column as IdemColumn;
 use crate::mo::syn_idem::Model as IdemModel;
 use crate::store;
+use crate::svc::error_analysis::{self, SourceContext};
 use crate::transport::HttpTransport;
 
 /// # 一次转发的结论
@@ -99,6 +104,20 @@ impl SyncOutcome {
 /// `idem_key` 由 sink 给（`topic:partition:offset`）。自拉链路不传：它的重复由
 /// 「水位不推进 + 下游 upsert」吸收，不需要再记一份台账。
 pub async fn handle(topic: &str, record: &Value, idem_key: Option<&str>) -> SyncOutcome {
+    handle_with_source(topic, record, idem_key, SourceContext::default()).await
+}
+
+/// 带来源坐标/抽取运行上下文的处理入口；同步结论与 [`handle`] 完全一致。
+pub async fn handle_with_source(
+    topic: &str,
+    record: &Value,
+    idem_key: Option<&str>,
+    source: SourceContext,
+) -> SyncOutcome {
+    // 偏移会随 topic 重建被复用，键里必须带事件指纹，见 [`crate::svc::idem_key`]
+    let idem_key = idem_key.map(|key| crate::svc::idem_key::compose(key, record));
+    let idem_key = idem_key.as_deref();
+
     let snapshot = store::snapshot();
     let mut ordered: Vec<&TaskSpec> = snapshot.iter().filter(|t| t.topic == topic).collect();
 
@@ -125,8 +144,14 @@ pub async fn handle(topic: &str, record: &Value, idem_key: Option<&str>) -> Sync
     for task in chosen {
         // 命中台账就直接复用上次的结论，不再打下游
         if let Some(key) = idem_key
-            && let Some(cached) = cached_execution(task, key).await
+            && let Some((cached, idem)) = cached_execution(task, key).await
         {
+            // 静默复用是 2026-12-16 删除丢批后最难查的一环：至少留一条 debug
+            tracing::debug!(task = %task.name, key, verdict = ?cached.verdict, "幂等命中，复用上次结论");
+            if matches!(cached.verdict, Verdict::Success | Verdict::Skip) {
+                // 失败后重投到既有成功台账也可完成恢复；状态已恢复时该调用为 no-op。
+                error_analysis::record_recovery(task, key, &idem, record, &source).await;
+            }
             executions.push(cached);
             continue;
         }
@@ -147,7 +172,7 @@ pub async fn handle(topic: &str, record: &Value, idem_key: Option<&str>) -> Sync
                         Stage::Action,
                         e.clone(),
                     );
-                    record_failure(topic, task, idem_key, record, &execution, latency_ms(started)).await;
+                    record_failure(topic, task, idem_key, record, &execution, latency_ms(started), &source).await;
                     return SyncOutcome::fatal("TARGET_UNRESOLVED", Stage::Action, e);
                 }
             };
@@ -155,9 +180,9 @@ pub async fn handle(topic: &str, record: &Value, idem_key: Option<&str>) -> Sync
         };
         let elapsed = latency_ms(started);
         if let Some(key) = idem_key {
-            remember(task, key, &execution).await;
+            remember(task, key, record, &execution, &source).await;
         }
-        record_failure(topic, task, idem_key, record, &execution, elapsed).await;
+        record_failure(topic, task, idem_key, record, &execution, elapsed, &source).await;
         executions.push(execution);
     }
 
@@ -180,6 +205,7 @@ async fn record_failure(
     record: &Value,
     execution: &Execution,
     latency_ms: i32,
+    source: &SourceContext,
 ) {
     if !matches!(execution.verdict, Verdict::Fatal | Verdict::Retriable) {
         return;
@@ -198,21 +224,57 @@ async fn record_failure(
     am.verdict = sea_orm::ActiveValue::Set(i16::from(SyncVerdict::from(execution.verdict)));
     am.code = sea_orm::ActiveValue::Set(truncate(&execution.code, 64));
     am.stage = sea_orm::ActiveValue::Set(truncate(execution.stage.as_str(), 20));
-    am.detail = sea_orm::ActiveValue::Set(execution.detail.as_deref().map(|d| truncate(d, 1000)));
+    let snapshot_max = crate::config::get_app_config()
+        .map(|c| c.syn.error_snapshot_max_chars())
+        .unwrap_or(error_analysis::DEFAULT_SNAPSHOT_MAX_CHARS);
+    // 完整异常/守卫详情独立保存，不套用请求/响应的短快照上限；
+    // detail_truncated 只反映历史明确截断或未来写入路径的截断。
+    let detail_snapshot = execution.detail.as_deref().map(|d| (d.to_string(), false));
+    let request_snapshot = execution
+        .request
+        .as_ref()
+        .and_then(|r| r.body.as_ref())
+        .map(|b| error_analysis::truncate_chars(&b.to_string(), snapshot_max));
+    let response_snapshot = execution
+        .response
+        .as_ref()
+        .map(|r| error_analysis::truncate_chars(&r.body.to_string(), snapshot_max));
+    let raw_snapshot = error_analysis::truncate_chars(&record.to_string(), snapshot_max);
+    let family = error_analysis::classify_error(
+        &execution.code,
+        execution.stage.as_str(),
+        execution.detail.as_deref(),
+    );
+    am.detail = sea_orm::ActiveValue::Set(detail_snapshot.as_ref().map(|(v, _)| v.clone()));
+    am.detail_truncated = sea_orm::ActiveValue::Set(detail_snapshot.as_ref().is_some_and(|(_, t)| *t));
     // 变更操作从原始记录取；映射段之前就短路时，request 快照还没渲染出来
     am.op = sea_orm::ActiveValue::Set(op_label(record));
-    am.request_body = sea_orm::ActiveValue::Set(
-        execution
-            .request
-            .as_ref()
-            .and_then(|r| r.body.as_ref())
-            .map(|b| truncate(&b.to_string(), 4000)),
+    am.request_body = sea_orm::ActiveValue::Set(request_snapshot.as_ref().map(|(v, _)| v.clone()));
+    am.request_truncated = sea_orm::ActiveValue::Set(request_snapshot.as_ref().is_some_and(|(_, t)| *t));
+    am.response_body = sea_orm::ActiveValue::Set(response_snapshot.as_ref().map(|(v, _)| v.clone()));
+    am.response_truncated = sea_orm::ActiveValue::Set(response_snapshot.as_ref().is_some_and(|(_, t)| *t));
+    am.raw_record = sea_orm::ActiveValue::Set(Some(raw_snapshot.0));
+    am.raw_record_truncated = sea_orm::ActiveValue::Set(raw_snapshot.1);
+    am.task_version = sea_orm::ActiveValue::Set((task.version > 0).then_some(task.version));
+    am.source_type = sea_orm::ActiveValue::Set(source.source_type.clone());
+    am.source_id = sea_orm::ActiveValue::Set(source.source_id);
+    am.source_run_id = sea_orm::ActiveValue::Set(source.source_run_id);
+    am.source_partition = sea_orm::ActiveValue::Set(source.source_partition);
+    am.source_offset = sea_orm::ActiveValue::Set(source.source_offset);
+    am.kafka_timestamp_ms = sea_orm::ActiveValue::Set(source.kafka_timestamp_ms);
+    am.source_cursor = sea_orm::ActiveValue::Set(source.source_cursor.clone());
+    am.request_method = sea_orm::ActiveValue::Set(
+        execution.request.as_ref().map(|r| truncate(r.method.as_str(), 16)),
     );
-    am.response_body = sea_orm::ActiveValue::Set(
-        execution
-            .response
-            .as_ref()
-            .map(|r| truncate(&r.body.to_string(), 4000)),
+    am.request_url = sea_orm::ActiveValue::Set(execution.request.as_ref().map(|r| r.url.clone()));
+    am.error_family = sea_orm::ActiveValue::Set(family.to_string());
+    am.event_kind = sea_orm::ActiveValue::Set("failure".to_string());
+    am.evidence_complete = sea_orm::ActiveValue::Set(
+        task.version > 0
+            && !raw_snapshot.1
+            && !request_snapshot.as_ref().is_some_and(|(_, t)| *t)
+            && !response_snapshot.as_ref().is_some_and(|(_, t)| *t)
+            && !detail_snapshot.as_ref().is_some_and(|(_, t)| *t),
     );
     // DB 直写失败时没有真实 HTTP 响应，留空；传输失败同样为空
     am.http_status = sea_orm::ActiveValue::Set(
@@ -226,8 +288,23 @@ async fn record_failure(
     am.updater_id = sea_orm::ActiveValue::Set(0);
     am.create_ms = sea_orm::ActiveValue::Set(now);
     am.update_ms = sea_orm::ActiveValue::Set(now);
-    if let Err(e) = SynDeliveryLogDao::insert(am, db.as_ref()).await {
-        tracing::debug!("投递明细写入跳过: {e}");
+    match SynDeliveryLogDao::insert(am, db.as_ref()).await {
+        Ok(log) => {
+            error_analysis::record_failure(
+                task,
+                topic,
+                idem_key,
+                record,
+                execution,
+                log.id,
+                source,
+            )
+            .await;
+        }
+        Err(e) => {
+            // 分析写入失败必须可观测，但不能改变同步结论或触发重试。
+            tracing::warn!("投递明细写入失败（不影响同步结论）: {e}");
+        }
     }
 
     warn_failure(topic, task, idem_key, record, execution, latency_ms);
@@ -291,7 +368,7 @@ fn truncate(s: &str, max: usize) -> String {
 /// # 查幂等台账
 ///
 /// 台账按 `task_id` 存，快照里的 `TaskSpec.id` 就是主键，直接查，不再反查。
-async fn cached_execution(task: &TaskSpec, key: &str) -> Option<Execution> {
+async fn cached_execution(task: &TaskSpec, key: &str) -> Option<(Execution, IdemModel)> {
     let db = robotech::db::get_db_conn().ok()?;
     let row = SynIdemDao::get_by_condition::<_, IdemModel>(
         Condition::all()
@@ -302,19 +379,21 @@ async fn cached_execution(task: &TaskSpec, key: &str) -> Option<Execution> {
     .await
     .ok()??;
     let verdict = Verdict::from(SyncVerdict::from_i16(row.verdict).unwrap_or_default());
-    Some(Execution::stop(
+    let code = row.code.clone();
+    let execution = Execution::stop(
         task,
         verdict,
-        row.code,
+        code,
         Stage::Verdict,
         format!("幂等命中 {key}，复用上次结论"),
-    ))
+    );
+    Some((execution, row))
 }
 
 /// # 记终态
 ///
 /// 只记 success / skip。唯一键冲突说明另一个副本已经记过，不是错误（两边结论相同）。
-async fn remember(task: &TaskSpec, key: &str, execution: &Execution) {
+async fn remember(task: &TaskSpec, key: &str, record: &Value, execution: &Execution, source: &SourceContext) {
     if !matches!(execution.verdict, Verdict::Success | Verdict::Skip) {
         return;
     }
@@ -331,8 +410,16 @@ async fn remember(task: &TaskSpec, key: &str, execution: &Execution) {
     am.updater_id = sea_orm::ActiveValue::Set(0);
     am.create_ms = sea_orm::ActiveValue::Set(now);
     am.update_ms = sea_orm::ActiveValue::Set(now);
-    if let Err(e) = SynIdemDao::insert(am, db.as_ref()).await {
-        tracing::debug!("幂等台账写入跳过（多半是并发重复）: {e}");
+    match SynIdemDao::insert(am, db.as_ref()).await {
+        Ok(idem) => error_analysis::record_recovery(task, key, &idem, record, source).await,
+        Err(e) => {
+            tracing::debug!("幂等台账写入跳过（多半是并发重复）: {e}");
+            // 并发插入冲突时 cached_execution 可能发生在台账可见之前；重查一次，
+            // 让后续成功也能恢复未恢复实例。已恢复时 record_recovery 是 no-op。
+            if let Some((_, idem)) = cached_execution(task, key).await {
+                error_analysis::record_recovery(task, key, &idem, record, source).await;
+            }
+        }
     }
 }
 

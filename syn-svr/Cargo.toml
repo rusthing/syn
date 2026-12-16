@@ -26,6 +26,7 @@ arc-swap = { workspace = true }
 async-trait = { workspace = true }
 linkme = { workspace = true }
 humantime = { workspace = true }
+regex = { workspace = true }
 validator = { workspace = true }
 utoipa = { workspace = true, features = ["axum_extras"] }
 utoipa-swagger-ui = { workspace = true, features = ["axum", "vendored"] }
@@ -41,3 +42,7 @@ robotech = { workspace = true }
 jobx-api = { workspace = true }
 jobx-api-client = { workspace = true }
 jobx-wkr = { workspace = true }
+
+[dev-dependencies]
+# 仅单元测试使用脚本化内存连接验证恢复事务与重入行为，不连接数据库。
+sea-orm = { workspace = true, features = ["mock", "proxy"] }

@@ -18,7 +18,7 @@ use syn_api::{SynDeliveryQueryDto, SynDeliveryVo, SyncVerdict, Verdict};
 use crate::dao::SynTaskDao;
 use crate::mo::syn_task::{Column as TaskColumn, Model as TaskModel};
 
-use super::db_err;
+use super::{db_err, error_analysis::contains_like_pattern};
 
 /// 两张表的统一投影。列名与类型必须两边对齐（`union all` 按位置合并）：
 /// 台账行补 `stage='verdict'`、`latency_ms=0`、`detail=null`，明细行直接用自己的值。
@@ -27,13 +27,19 @@ const UNION_SQL: &str = "\
         t.topic as topic, null::text as op, i.verdict as verdict, i.code as code, 'verdict' as stage, \
         i.idem_key as record_key, 0 as latency_ms, null::int2 as http_status, \
         null::text as request_body, null::text as response_body, \
-        i.create_ms as create_ms, null::text as detail \
+        i.create_ms as create_ms, null::text as detail, \
+        null::int8 as group_id, null::int8 as instance_id, null::int4 as task_version, \
+        null::varchar(16) as source_type, null::int8 as source_id, null::int8 as source_run_id, \
+        null::int4 as source_partition, null::int8 as source_offset, \
+        null::varchar(64) as error_family, null::bool as evidence_complete \
    from syn_idem i left join syn_task t on t.id = i.task_id \
  union all \
  select 'log', l.id, l.task_id, l.task_name, l.topic, l.op, l.verdict, l.code, l.stage, \
         l.record_key, l.latency_ms, l.http_status, l.request_body, l.response_body, \
-        l.create_ms, l.detail \
-   from syn_delivery_log l";
+        l.create_ms, l.detail, l.group_id, l.instance_id, l.task_version, \
+        l.source_type, l.source_id, l.source_run_id, l.source_partition, l.source_offset, \
+        l.error_family, l.evidence_complete \
+   from syn_delivery_log l where l.event_kind='failure'";
 
 /// # 投递记录服务
 pub struct SynDeliverySvc;
@@ -174,7 +180,9 @@ fn to_vo(row: &sea_orm::QueryResult) -> Result<SynDeliveryVo, DbErr> {
     Ok(SynDeliveryVo {
         id: U64::from(row.try_get::<i64>("", "id")?),
         source: row.try_get("", "source")?,
-        task_name: row.try_get::<Option<String>>("", "task_name")?.unwrap_or_default(),
+        task_name: row
+            .try_get::<Option<String>>("", "task_name")?
+            .unwrap_or_default(),
         topic: row.try_get("", "topic")?,
         op: row.try_get("", "op")?,
         verdict,
@@ -187,14 +195,29 @@ fn to_vo(row: &sea_orm::QueryResult) -> Result<SynDeliveryVo, DbErr> {
         response_body: row.try_get("", "response_body")?,
         create_ms: U64::from(row.try_get::<i64>("", "create_ms")?),
         detail: row.try_get("", "detail")?,
+        group_id: row
+            .try_get::<Option<i64>>("", "group_id")?
+            .map(|v| U64::from(v as u64)),
+        instance_id: row
+            .try_get::<Option<i64>>("", "instance_id")?
+            .map(|v| U64::from(v as u64)),
+        task_version: row.try_get("", "task_version")?,
+        source_type: row.try_get("", "source_type")?,
+        source_id: row
+            .try_get::<Option<i64>>("", "source_id")?
+            .map(|v| U64::from(v as u64)),
+        source_run_id: row
+            .try_get::<Option<i64>>("", "source_run_id")?
+            .map(|v| U64::from(v as u64)),
+        source_partition: row.try_get("", "source_partition")?,
+        source_offset: row.try_get("", "source_offset")?,
+        error_family: row.try_get("", "error_family")?,
+        evidence_complete: row.try_get("", "evidence_complete")?,
     })
 }
 
 /// 组装 `where` 片段与绑定值；占位符按 `values` 的实际顺序编号
-fn build_filters(
-    dto: &SynDeliveryQueryDto,
-    task_ids: Option<&[i64]>,
-) -> (String, Vec<Value>) {
+fn build_filters(dto: &SynDeliveryQueryDto, task_ids: Option<&[i64]>) -> (String, Vec<Value>) {
     let mut parts: Vec<String> = Vec::new();
     let mut values: Vec<Value> = Vec::new();
 
@@ -204,13 +227,55 @@ fn build_filters(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        values.push(format!("%{kw}%").into());
+        values.push(contains_like_pattern(kw).into());
         // 明细行的 record_key 可能为空（自拉链路），用 coalesce 兜住否则 like 结果是 NULL
-        parts.push("(u.code like $1 or coalesce(u.record_key, '') like $1)".to_string());
+        parts.push(
+            "(u.code like $1 escape '!' or coalesce(u.record_key, '') like $1 escape '!')"
+                .to_string(),
+        );
     }
     if let Some(v) = dto.verdict_code() {
         values.push(v.into());
         parts.push(format!("u.verdict = ${}", values.len()));
+    }
+    if let Some(v) = dto.task_id.as_ref().map(|v| v.value() as i64) {
+        values.push(v.into());
+        parts.push(format!("u.task_id = ${}", values.len()));
+    }
+    if let Some(v) = dto.source_id.as_ref().map(|v| v.value() as i64) {
+        values.push(v.into());
+        parts.push(format!("u.source_id = ${}", values.len()));
+    }
+    for (column, value) in [
+        ("stage", dto.stage.as_deref()),
+        ("code", dto.code.as_deref()),
+        ("error_family", dto.error_family.as_deref()),
+        ("record_key", dto.record_key.as_deref()),
+    ] {
+        if let Some(v) = value.map(str::trim).filter(|s| !s.is_empty()) {
+            values.push(v.into());
+            parts.push(format!("u.{column} = ${}", values.len()));
+        }
+    }
+    if let Some(v) = dto.start_ms {
+        values.push(v.into());
+        parts.push(format!("u.create_ms >= ${}", values.len()));
+    }
+    if let Some(v) = dto.end_ms {
+        values.push(v.into());
+        parts.push(format!("u.create_ms <= ${}", values.len()));
+    }
+    if let Some(v) = dto.source_partition {
+        values.push(v.into());
+        parts.push(format!("u.source_partition = ${}", values.len()));
+    }
+    if let Some(v) = dto.source_offset {
+        values.push(v.into());
+        parts.push(format!("u.source_offset = ${}", values.len()));
+    }
+    if let Some(v) = dto.evidence_complete {
+        values.push(v.into());
+        parts.push(format!("u.evidence_complete = ${}", values.len()));
     }
     if let Some(ids) = task_ids {
         if ids.is_empty() {
@@ -237,6 +302,7 @@ fn build_filters(
 #[cfg(test)]
 mod tests {
     use super::build_filters;
+    use sea_orm::Value;
     use syn_api::SynDeliveryQueryDto;
 
     #[test]
@@ -258,6 +324,20 @@ mod tests {
         assert!(sql.contains("u.verdict = $2"));
         assert!(sql.contains("u.task_id in ($3, $4)"));
         assert_eq!(values.len(), 4);
+    }
+
+    #[test]
+    fn keyword_like_is_escaped_and_declares_escape_char() {
+        let dto = SynDeliveryQueryDto {
+            keyword: Some("100%_done".to_string()),
+            ..Default::default()
+        };
+        let (sql, values) = build_filters(&dto, None);
+        assert_eq!(sql.matches("escape '!'").count(), 2);
+        let Value::String(Some(pattern)) = &values[0] else {
+            panic!("keyword 应为字符串绑定")
+        };
+        assert_eq!(pattern, "%100!%!_done%");
     }
 
     #[test]

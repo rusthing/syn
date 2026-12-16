@@ -40,6 +40,7 @@ import type {
   DatasourceTestInput,
   DatasourceTestResult,
   Delivery,
+  DeliveryQuery,
   IdemRecord,
   Overview,
   Page,
@@ -54,7 +55,6 @@ import type {
   SyncTask,
   TaskSpec,
   TaskToggleResult,
-  Verdict,
 } from "./types";
 
 export type DataMode = "mock" | "live";
@@ -185,16 +185,6 @@ export const registry = {
   services: (): Promise<ServiceOption[]> =>
     isMock() ? mockRegistry.services() : liveRegistry.services(),
 };
-
-export interface DeliveryQuery {
-  task_name?: string;
-  verdict?: Verdict;
-  keyword?: string;
-  pageNum?: number;
-  pageSize?: number;
-  /** 排序，`列名:asc|desc` */
-  _orderBy?: string;
-}
 
 export const deliveries = {
   page: (query: DeliveryQuery = {}): Promise<Page<Delivery>> =>

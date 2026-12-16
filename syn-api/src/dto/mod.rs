@@ -18,6 +18,7 @@
 mod syn_canvas_layout_dto;
 mod syn_datasource_dto;
 mod syn_delivery_dto;
+mod syn_error_dto;
 mod syn_idem_dto;
 mod syn_overview_dto;
 mod syn_panel_dto;
@@ -29,6 +30,10 @@ pub use syn_datasource_dto::{
     SynDatasourceEnabledDto, SynDatasourceQueryDto, SynDatasourceSaveDto, SynDatasourceTestDto,
 };
 pub use syn_delivery_dto::SynDeliveryQueryDto;
+pub use syn_error_dto::{
+    DEFAULT_ANALYSIS_WINDOW_MS, MAX_ANALYSIS_WINDOW_MS, SynErrorEventQueryDto,
+    SynErrorGroupQueryDto, SynErrorInstanceQueryDto, SynSourceRunQueryDto, analysis_range,
+};
 pub use syn_idem_dto::SynIdemQueryDto;
 pub use syn_overview_dto::SynOverviewQueryDto;
 pub use syn_panel_dto::{SynPanelImportDto, SynPanelImportMode};

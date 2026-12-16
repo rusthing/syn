@@ -7,6 +7,7 @@
 mod syn_canvas_layout_api_doc;
 mod syn_datasource_api_doc;
 mod syn_delivery_api_doc;
+mod syn_error_api_doc;
 mod syn_idem_api_doc;
 mod syn_overview_api_doc;
 mod syn_panel_api_doc;
@@ -17,6 +18,7 @@ mod syn_task_api_doc;
 pub use syn_canvas_layout_api_doc::*;
 pub use syn_datasource_api_doc::*;
 pub use syn_delivery_api_doc::*;
+pub use syn_error_api_doc::*;
 pub use syn_idem_api_doc::*;
 pub use syn_overview_api_doc::*;
 pub use syn_panel_api_doc::*;

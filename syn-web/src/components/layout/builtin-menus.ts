@@ -8,6 +8,7 @@ export const BUILTIN_MENUS: AdmMenuContract[] = [
   ["002003", "datasources", "数据源", "/datasources"],
   ["003001", "deliveries", "投递记录", "/deliveries"],
   ["003002", "idem", "幂等台账", "/idem"],
+  ["003003", "error-analysis", "错误分析", "/errors"],
   ["004001", "topology", "控制面板", "/topology"],
   ["004002", "playground", "试跑", "/playground"],
 ].map(([treeCode, code, name, path]) => ({
@@ -27,5 +28,7 @@ export const BUILTIN_MENUS: AdmMenuContract[] = [
 
 export const BUILTIN_PERM_URNS = [
   "GET:/syn/overview", "GET:/syn/task", "GET:/syn/source", "GET:/syn/datasource",
-  "GET:/syn/delivery", "GET:/syn/idem",
+  "GET:/syn/delivery", "GET:/syn/delivery/error-overview", "GET:/syn/error-group/page",
+  "GET:/syn/error-group", "GET:/syn/error-instance", "GET:/syn/delivery/log",
+  "GET:/syn/source-run/page", "GET:/syn/idem",
 ];

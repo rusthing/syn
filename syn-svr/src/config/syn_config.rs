@@ -37,6 +37,9 @@ pub struct SynConfig {
     /// 拉取数据源时的单次查询超时。单个源可以在 `spec.timeout_duration` 里覆盖它
     #[serde(default = "default_pull_timeout")]
     pub pull_timeout: String,
+    /// 原始记录/请求/响应/detail 的单字段快照上限（字符），最小 1024，最大 1048576
+    #[serde(default = "default_error_snapshot_max_chars")]
+    pub error_snapshot_max_chars: usize,
     /// 一轮心跳里同时拉取的源数上限
     ///
     /// 单心跳扫所有源，但**不是串行**：一次到点的多个源按这个上限并发拉，
@@ -186,6 +189,7 @@ impl Default for SynConfig {
             datasources: HashMap::new(),
             load_on_start: true,
             pull_timeout: default_pull_timeout(),
+            error_snapshot_max_chars: default_error_snapshot_max_chars(),
             pull_concurrency: default_pull_concurrency(),
             pull_job: PullJobConfig::default(),
             cleanup_job: CleanupJobConfig::default(),
@@ -224,6 +228,11 @@ impl Default for CleanupJobConfig {
 }
 
 impl SynConfig {
+    /// 错误快照字符上限，限制在 1K..1M，避免误配置把单条日志写成超大文本。
+    pub fn error_snapshot_max_chars(&self) -> usize {
+        self.error_snapshot_max_chars.clamp(1_024, 1_048_576)
+    }
+
     /// 拉取超时
     pub fn pull_timeout(&self) -> Duration {
         humantime::parse_duration(&self.pull_timeout).unwrap_or(Duration::from_secs(30))
@@ -244,6 +253,10 @@ fn default_pull_concurrency() -> u32 {
 
 fn default_pull_timeout() -> String {
     "30s".to_string()
+}
+
+fn default_error_snapshot_max_chars() -> usize {
+    65_536
 }
 
 fn default_pull_job_name() -> String {

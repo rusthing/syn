@@ -4,6 +4,7 @@ import { TasksPage } from "@/features/tasks/TasksPage";
 import { SourcesPage } from "@/features/sources/SourcesPage";
 import { DatasourcesPage } from "@/features/datasources/DatasourcesPage";
 import { PlaygroundPage } from "@/features/playground/PlaygroundPage";
+import { ErrorAnalysisPage } from "@/features/errors/ErrorAnalysisPage";
 import { DeliveriesPage } from "@/features/deliveries/DeliveriesPage";
 import { IdemPage } from "@/features/idem/IdemPage";
 import { TopologyPage } from "@/features/topology/TopologyPage";
@@ -15,6 +16,7 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   sources: SourcesPage,
   datasources: DatasourcesPage,
   playground: PlaygroundPage,
+  "error-analysis": ErrorAnalysisPage,
   deliveries: DeliveriesPage,
   idem: IdemPage,
   topology: TopologyPage,
@@ -25,6 +27,7 @@ export const PAGE_PERMS: Record<string, string> = {
   tasks: "GET:/syn/task/page",
   sources: "GET:/syn/source/page",
   datasources: "GET:/syn/datasource/page",
+  "error-analysis": "GET:/syn/delivery/error-overview",
   deliveries: "GET:/syn/delivery/page",
   idem: "GET:/syn/idem/page",
   overview: "GET:/syn/overview",

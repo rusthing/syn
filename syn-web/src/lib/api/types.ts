@@ -452,6 +452,38 @@ export interface Delivery {
   response_body: string | null;
   create_ms: string;
   detail: string | null;
+  /** 以下为错误归因扩展；旧响应或幂等台账行可能为空 */
+  group_id?: string | null;
+  instance_id?: string | null;
+  task_version?: number | null;
+  source_type?: string | null;
+  source_id?: string | null;
+  source_run_id?: string | null;
+  source_partition?: number | null;
+  source_offset?: string | number | null;
+  error_family?: string | null;
+  evidence_complete?: boolean | null;
+}
+
+/** 投递/执行记录查询；时间与 ID 均保持字符串，避免雪花 ID 精度损失。 */
+export interface DeliveryQuery {
+  task_name?: string;
+  task_id?: string;
+  source_id?: string;
+  stage?: string;
+  code?: string;
+  error_family?: string;
+  start_ms?: string | number;
+  end_ms?: string | number;
+  source_partition?: number;
+  source_offset?: string | number;
+  record_key?: string;
+  evidence_complete?: boolean;
+  verdict?: Verdict;
+  keyword?: string;
+  pageNum?: number;
+  pageSize?: number;
+  _orderBy?: string;
 }
 
 /** 幂等台账 */

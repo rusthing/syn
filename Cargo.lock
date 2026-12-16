@@ -4973,6 +4973,7 @@ dependencies = [
  "jobx-api-client",
  "jobx-wkr",
  "linkme",
+ "regex",
  "reqwest 0.13.5",
  "robotech",
  "sea-orm",

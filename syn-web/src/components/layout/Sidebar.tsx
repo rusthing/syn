@@ -8,6 +8,7 @@ import {
   Network,
   Radio,
   ScrollText,
+  ScanSearch,
   Settings2,
   Workflow,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export const NAV = [
   { to: "/sources", label: "数据抽取", icon: Radio },
   { to: "/datasources", label: "数据源", icon: Database },
   { to: "/playground", label: "试跑", icon: FlaskConical },
+  { to: "/errors", label: "错误分析", icon: ScanSearch },
   { to: "/deliveries", label: "投递记录", icon: ScrollText },
   { to: "/idem", label: "幂等台账", icon: Fingerprint },
 ] as const;
