@@ -43,6 +43,7 @@
   --color-info-soft: #1d2b4a;
   --color-violet: #b39cff;
   --color-violet-soft: #2c2447;
+  --color-scrim: rgb(0 0 0 / 58%);
 
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 60%);
   --shadow-float: 0 2px 6px rgb(0 0 0 / 40%), 0 24px 48px -24px rgb(0 0 0 / 70%);

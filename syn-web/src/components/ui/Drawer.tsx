@@ -208,7 +208,7 @@ export function Drawer({
         重新模糊遮罩下的整页（实测抽屉内滚动 55fps → 30fps，Retina 上按物理像素再翻 4 倍）。
         纯半透明色同样能拉开层次，成本为零。
       */}
-      <div className="absolute inset-0 animate-fade bg-ink/25" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 animate-fade bg-scrim" onClick={onClose} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"
@@ -378,7 +378,7 @@ export function ConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
-      <div className="absolute inset-0 animate-fade bg-ink/30" onClick={cancel} aria-hidden />
+      <div className="absolute inset-0 animate-fade bg-scrim" onClick={cancel} aria-hidden />
       <div
         ref={dialogRef}
         role="alertdialog"
