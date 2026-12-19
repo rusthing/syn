@@ -450,7 +450,6 @@ export function TableShell({
         <div className="flex shrink-0 items-center gap-2 pb-2">
           {headLeft}
           <div className="relative ml-auto flex items-center gap-1">
-            {total !== undefined && <span className="mr-1 text-[11.5px] text-muted tnum">共 {total} 条</span>}
             {onRefresh && (
               <ToolButton
                 label="刷新"
@@ -520,6 +519,12 @@ export function TableShell({
           {body}
         </table>
       </div>
+      {/* 条数统一放列表左下角，工具条不再重复 */}
+      {total !== undefined ? (
+        <div className="flex shrink-0 items-center border-t border-line px-3 py-2 text-[12px] text-muted">
+          <span className="tnum">共 {total} 条</span>
+        </div>
+      ) : null}
     </div>
   );
 }

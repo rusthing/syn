@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw, Search, ShieldQuestion, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw, RotateCcw, Search, ShieldQuestion, SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/page";
 import { Button, Input, Select } from "@/components/ui/primitives";
 import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
@@ -300,7 +300,16 @@ export function ErrorAnalysisPage() {
                 <Button size="sm" variant={showAdvanced || advancedCount > 0 ? "soft" : "ghost"} icon={<SlidersHorizontal className="size-3.5" />} onClick={() => setShowAdvanced((v) => !v)} aria-expanded={showAdvanced}>
                   更多筛选{advancedCount > 0 ? ` (${advancedCount})` : ""}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={resetFilters} disabled={activeFilters === 0}>重置</Button>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  disabled={activeFilters === 0}
+                  aria-label="重置关键字与筛选条件"
+                  title="重置关键字与筛选条件"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw className="size-3.5" />
+                </button>
                 {showAdvanced && (
                   <div className="flex basis-full flex-wrap items-center gap-2 border-t border-line/70 pt-2">
                     <DebouncedFilterInput aria-label="错误码" value={params.code ?? ""} placeholder="精确错误码" className="h-8 w-[150px] font-mono text-[11.5px]" onCommit={(value) => patchFilters({ code: value })} />
@@ -336,14 +345,23 @@ export function ErrorAnalysisPage() {
                   <option value="concurrent">并发拦截</option>
                 </Select>
                 {rangeInputs}
-                <Button size="sm" variant="ghost" onClick={resetFilters} disabled={activeFilters === 0}>重置</Button>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  disabled={activeFilters === 0}
+                  aria-label="重置关键字与筛选条件"
+                  title="重置关键字与筛选条件"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw className="size-3.5" />
+                </button>
                 <span className="text-[11px] text-muted">每轮抽取的取数、投递计数和水位变化；不仅保留游标最后一次错误。</span>
               </>
             )}
           </div>
 
           {mode === "groups" ? (
-            <TableShell pageKey="error-groups" minWidth={1080} total={total} onRefresh={() => void groupsQuery.refetch()} refreshing={groupsQuery.isFetching}
+            <TableShell pageKey="error-groups" minWidth={1080} onRefresh={() => void groupsQuery.refetch()} refreshing={groupsQuery.isFetching}
               columns={[{ key: "priority", label: "问题" }, { key: "scope", label: "来源" }, { key: "stage", label: "阶段" }, { key: "impact", label: "影响" }, { key: "recovery", label: "恢复" }, { key: "last", label: "最近发生" }, { key: "evidence", label: "证据" }, { key: "detail", label: "" }]}>
               <thead><tr>
                 <Th>问题 / 错误码</Th><Th>任务 / 来源</Th><Th>阶段</Th><Th align="right">事件 / 实例</Th><Th>恢复状态</Th><Th>最近发生</Th><Th>证据</Th><Th stickyRight className="w-[86px]">详情</Th>
@@ -367,7 +385,7 @@ export function ErrorAnalysisPage() {
               <tfoot><TableFoot colSpan={8}><Pagination page={params.page} pages={pages} total={total} onPage={(page) => update({ page })} /></TableFoot></tfoot>
             </TableShell>
           ) : (
-            <TableShell pageKey="source-runs" minWidth={980} total={runTotal} onRefresh={() => void runsQuery.refetch()} refreshing={runsQuery.isFetching}
+            <TableShell pageKey="source-runs" minWidth={980} onRefresh={() => void runsQuery.refetch()} refreshing={runsQuery.isFetching}
               columns={[{ key: "source", label: "抽取源" }, { key: "status", label: "状态" }, { key: "time", label: "开始/耗时" }, { key: "rows", label: "读取/推进" }, { key: "verdicts", label: "成功/跳过/失败/重试" }, { key: "error", label: "错误" }, { key: "detail", label: "" }]}>
               <thead><tr><Th>抽取源 / topic</Th><Th>状态</Th><Th>开始 / 耗时</Th><Th align="right">读取 / 推进</Th><Th align="right">成功 / 跳过 / 失败 / 重试</Th><Th>错误</Th><Th stickyRight className="w-[86px]">详情</Th></tr></thead>
               <tbody>
