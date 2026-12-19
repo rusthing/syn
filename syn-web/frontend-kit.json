@@ -51,7 +51,7 @@
     "src/components/crud/sort.test.ts",
     "src/components/crud/table-prefs.ts",
     "src/components/crud/table-prefs.test.ts",
-    "src/components/crud/table-tools.tsx",
+    "src/components/crud/table-states.test.ts",
     "src/components/crud/tree-utils.ts",
     "src/components/crud/tree-utils.test.ts",
     "src/components/layout/CommandPalette.tsx",
