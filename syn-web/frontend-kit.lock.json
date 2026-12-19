@@ -65,6 +65,10 @@
     "scripts/export-page-components.mjs": "c931e576a69ccc2963397a83dfa88061eeb69300f783f6d3c8d6c8ed15c63092",
     "vite-plugin-scope-utilities.mjs": "37c8322683b03ee02ef1c3bb1a8ed2c71414ac7b8eec8c299cd6a44b388d58a5",
     "vite-plugin-scope-utilities.d.mts": "006d5d79e44298c82a6fa2df3511e49da57fb091b852062d25bbe988c5174b55",
+    "src/components/SpecTable.tsx": "8e747b505a06448aa5ad30ea7de5012b2cd9d39064ec9e33dc80515d3746a6cd",
+    "src/components/table-types.ts": "f1d9d60046127afc3129b43e4a9d2d904f56b2bda8eaff47e2a7e4f3961818a1",
+    "src/components/spec-column-filter.test.tsx": "3e90d6450457f08ccc818d145f5c263740003e4fa1c53aceff70fa8be30ca04a",
+    "src/styles/spec-table.css": "a91c540272f0ddef3304110de87d27a9e503e13e1a9e052560455b910e31315b",
     "src/components/layout/AppShell.tsx": "a1ba9ae6970ea7f1ba782b1f559b6edcda2c25d041c0743581b4e39e880788c9"
   },
   "localOverrides": {}
