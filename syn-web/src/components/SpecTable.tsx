@@ -9,11 +9,10 @@ import {
 import { ChevronDown, ChevronRight, Columns3, Maximize2, Minimize2, RefreshCw } from "lucide-react";
 import { Button, EmptyState, LoadingBlock } from "@/components/ui/primitives";
 import type { ColumnType, TablePaginationConfig, TableProps } from "./table-types";
-import type { CrudCellType } from "./crud/cells";
 import {
   activeColumnFilters, buildColumnFilterParams,
 } from "./crud/column-filter";
-import type { ColumnFilterValues, ColumnFilterableColumn } from "./crud/column-filter";
+import type { ColumnFilterType, ColumnFilterValues, ColumnFilterableColumn } from "./crud/column-filter";
 import { ColumnFilterTrigger } from "./crud/column-filter-panel";
 import type { PageQuery } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
@@ -39,7 +38,7 @@ export interface SpecColumnFilter {
   /** 后端字段名，缺省按 `sortFields[dataIndex]` → dataIndex 转 snake_case。 */
   field?: string;
   /** 控件与运算符按此类型推断；枚举列有 `options` 时按枚举处理。 */
-  type?: CrudCellType;
+  type?: ColumnFilterType;
   /** 枚举列的静态选项。 */
   options?: { value: string; label: string }[];
   /** 枚举列的异步选项。 */
