@@ -13,13 +13,14 @@ import { useQuery } from "@tanstack/react-query";
 import { count, errorAnalysisApi, type ErrorEvent, type ErrorGroup, type SourceRun } from "@/lib/api/errors";
 import type { ReactNode } from "react";
 import { formatCompact, formatDuration } from "@/lib/time";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { msToRangeValue, rangeValueToMs } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
 import {
   type ErrorQueueParams,
   analysisRangeError,
   coordinateError,
-  datetimeLocalValue,
-  msFromDatetimeLocal,
+
   shouldLoadGroupById,
   useErrorQueueUrl,
 } from "./error-url";
@@ -172,24 +173,21 @@ export function ErrorAnalysisPage() {
     setMode(next);
     update({ tab: next, selected: undefined, ...patch });
   };
+  /** 统一时间范围控件：收起态一个按钮；空端仍按单边条件下发。 */
   const rangeInputs = (
-    <>
-      <Input
-        aria-label="开始时间"
-        type="datetime-local"
-        value={datetimeLocalValue(params.startMs)}
-        className="h-8 w-[190px] text-[11.5px]"
-        onChange={(e) => patchFilters({ startMs: msFromDatetimeLocal(e.target.value) })}
-      />
-      <span className="text-[10.5px] text-muted">至</span>
-      <Input
-        aria-label="结束时间"
-        type="datetime-local"
-        value={datetimeLocalValue(params.endMs)}
-        className="h-8 w-[190px] text-[11.5px]"
-        onChange={(e) => patchFilters({ endMs: msFromDatetimeLocal(e.target.value) })}
-      />
-    </>
+    <DateRangePicker
+      label="时间"
+      precision="datetime"
+      value={{ start: msToRangeValue(params.startMs, "datetime"), end: msToRangeValue(params.endMs, "datetime") }}
+      onChange={(next) => {
+        const start = rangeValueToMs(next.start, "datetime", "start");
+        const end = rangeValueToMs(next.end, "datetime", "end");
+        patchFilters({
+          startMs: start === undefined ? undefined : String(start),
+          endMs: end === undefined ? undefined : String(end),
+        });
+      }}
+    />
   );
 
   const openGroup = (group: ErrorGroup) => {

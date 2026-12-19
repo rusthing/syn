@@ -8,7 +8,9 @@ import { Drawer } from "@/components/ui/Drawer";
 import { PageHeader } from "@/components/page";
 import { TableFoot, TableShell, Td, Th } from "@/components/table";
 import { cn } from "@/lib/utils";
-import { formatCompact, formatDuration, fromDateTimeLocal, toDateTimeLocal } from "@/lib/time";
+import { formatCompact, formatDuration } from "@/lib/time";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { msToRangeValue, rangeValueToMs } from "@/lib/date-range";
 import type { Delivery, Verdict } from "@/lib/api/types";
 import { useDeliveries } from "@/hooks/use-deliveries";
 import { useAllTasks } from "@/hooks/use-tasks";
@@ -24,6 +26,12 @@ const VERDICT_FILTERS: Array<{ value: "" | Verdict; label: string }> = [
 ];
 
 const PAGE_SIZE = 25;
+
+/** 时间范围控件输出的字符串 → 后端要的毫秒文本；空端保持空串。 */
+function msText(value: string | undefined, edge: "start" | "end"): string {
+  const ms = rangeValueToMs(value, "datetime", edge);
+  return ms === undefined ? "" : String(ms);
+}
 
 /** 列设置里的条目：与表头一一对应（序号列不在其中，固定保留） */
 const COLUMNS = [
@@ -191,26 +199,16 @@ export function DeliveriesPage() {
               className="h-8 w-[230px] text-[12px]"
               onChange={(e) => { setRecordKey(e.target.value); setPage(1); }}
             />
-            <label className="flex items-center gap-1.5 text-[11px] text-muted">
-              开始
-              <input
-                type="datetime-local"
-                aria-label="开始时间"
-                value={toDateTimeLocal(startMs)}
-                className="h-8 w-[175px] rounded-lg border border-line-strong bg-surface px-2 text-[11px] text-ink"
-                onChange={(e) => { setStartMs(fromDateTimeLocal(e.target.value) ?? ""); setPage(1); }}
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-[11px] text-muted">
-              结束
-              <input
-                type="datetime-local"
-                aria-label="结束时间"
-                value={toDateTimeLocal(endMs)}
-                className="h-8 w-[175px] rounded-lg border border-line-strong bg-surface px-2 text-[11px] text-ink"
-                onChange={(e) => { setEndMs(fromDateTimeLocal(e.target.value) ?? ""); setPage(1); }}
-              />
-            </label>
+            <DateRangePicker
+              label="时间"
+              precision="datetime"
+              value={{ start: msToRangeValue(startMs, "datetime"), end: msToRangeValue(endMs, "datetime") }}
+              onChange={(next) => {
+                setStartMs(msText(next.start, "start"));
+                setEndMs(msText(next.end, "end"));
+                setPage(1);
+              }}
+            />
             <Button size="xs" variant="ghost" onClick={() => { setRecordKey(""); setStartMs(""); setEndMs(""); }}>清空更多条件</Button>
             <span className="text-[10.5px] text-muted">时间筛选按记录产生时刻；空值不会按 0 坐标匹配。</span>
           </div>

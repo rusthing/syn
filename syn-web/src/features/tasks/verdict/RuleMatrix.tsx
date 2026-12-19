@@ -132,7 +132,7 @@ export function SwitchMatrix({
               <th className="w-[40px] px-2 py-1 font-medium">#</th>
               <th className="px-2 py-1 font-mono font-medium">{data.column}</th>
               <th className="whitespace-nowrap px-2 py-1 font-medium">最终给出</th>
-              <th className="w-[84px] px-2 py-1 font-medium">操作</th>
+              <th className="w-px whitespace-nowrap px-2 py-1 font-medium">操作</th>
             </tr>
           </thead>
           <tbody>

@@ -495,7 +495,8 @@ export function DecisionTable({
               <th className="px-2 py-1.5 font-medium">条件（状态码 / 字段 / 附加）</th>
               <th className="w-[76px] whitespace-nowrap px-2 py-1.5 font-medium">结论</th>
               <th className="w-[80px] whitespace-nowrap px-2 py-1.5 font-medium">分类码</th>
-              <th className="w-[104px] whitespace-nowrap px-2 py-1.5 font-medium">操作</th>
+              {/* 操作列按内容收敛：表宽 auto，写死宽度会被剩余空间摊宽 */}
+              <th className="w-px whitespace-nowrap px-2 py-1.5 font-medium">操作</th>
             </tr>
           </thead>
           <tbody id="verdict-table-body">
