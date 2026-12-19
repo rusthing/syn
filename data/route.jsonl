@@ -39,3 +39,4 @@
 {"m":"PUT","p":"/syn/source/{id}/enabled","a":"authz","g":"004001002"}
 {"m":"PUT","p":"/syn/task/{id}","a":"authz","g":"004001001"}
 {"m":"PUT","p":"/syn/task/{id}/enabled","a":"authz","g":"004001001"}
+{"m":"GET","p":"/syn/openapi.json","a":"authn"}
