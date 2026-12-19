@@ -36,6 +36,9 @@
   --color-sunken: #fafaf7;
   --color-line: #e4e6df;
   --color-line-strong: #cdd2c6;
+  /* 表格行/侧栏项的悬停底色：缺这个令牌时 hover:bg-row-hover 生成不出任何 CSS，
+     列表行在手感上完全没有反馈。暗色值见 federation.css。 */
+  --color-row-hover: #eef0e8;
 
   --color-ink: #191b16;
   --color-ink-soft: #4a4f45;
@@ -86,6 +89,7 @@
   --color-sunken: #fafaf7;
   --color-line: #e4e6df;
   --color-line-strong: #cdd2c6;
+  --color-row-hover: #eef0e8;
   --color-ink: #191b16;
   --color-ink-soft: #4a4f45;
   --color-muted: #6b7165;
