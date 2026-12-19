@@ -1,27 +1,11 @@
-import type { ComponentType } from "react";
 import type { Authz } from "@/lib/adm-contract";
+import type { AppConfig } from "@/lib/app-config";
 import { getDataMode } from "@/lib/api";
 import { BUILTIN_MENUS, BUILTIN_PERM_URNS } from "@/components/layout/builtin-menus";
 type AuthzFallback = (userId: string, reason: string) => Authz | null;
 
-/** syn 应用外壳差异；菜单接入前保留现有 Sidebar/Topbar。 */
-export const appConfig: {
-  code: string;
-  scopeClass: string;
-  customShell?: boolean;
-  brandName: string;
-  brandSubtitle: string;
-  footerName: string;
-  footerDescription: string;
-  commandBrand: string;
-  shellPrefsKey: string;
-  renderRootMenu: boolean;
-  homePath: string | null;
-  authzFallback: AuthzFallback | null;
-  authzNotice: ((authz: Authz) => string | null) | null;
-  headerAccessory: ComponentType | null;
-  fullBleed: ((pathname: string) => boolean) | null;
-} = {
+/** syn 应用外壳差异；外壳结构、导航与鉴权全部复用 kit，本文件只声明端差异。 */
+export const appConfig: AppConfig = {
   code: "syn",
   scopeClass: "syn-federated",
   customShell: false,
