@@ -4,7 +4,6 @@ import { ChevronRight, ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { PanelState, Skeleton } from "@/components/ui/Panel";
-import { TableFoot } from "@/components/table";
 import { useErrorEvents, useErrorInstances } from "@/hooks/use-error-analysis";
 import { useAllTasks } from "@/hooks/use-tasks";
 import { useSources } from "@/hooks/use-sources";
@@ -153,15 +152,13 @@ export function ErrorGroupDetail({
               </div>
             )}
             {instanceTotal > PAGE_SIZE && (
-              <TableFoot colSpan={1}>
-                <div className="flex items-center justify-between text-[11px] text-muted">
+              <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
                   <span>第 {instancePage} / {instancePages} 页 · 共 {instanceTotal} 个实例</span>
                   <div className="flex gap-1">
                     <Button size="xs" variant="ghost" disabled={instancePage <= 1} onClick={() => setInstancePage((p) => p - 1)}>上一页</Button>
                     <Button size="xs" variant="ghost" disabled={instancePage >= instancePages} onClick={() => setInstancePage((p) => p + 1)}>下一页</Button>
                   </div>
-                </div>
-              </TableFoot>
+              </div>
             )}
           </section>
 

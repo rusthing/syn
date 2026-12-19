@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Filter, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/Field";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
+import { Input } from "@/components/ui/Field";
+import { Panel, PanelState } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
 import { PageHeader } from "@/components/page";
-import { TableFoot, TableShell, Td, Th } from "@/components/table";
-import { cn } from "@/lib/utils";
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { formatCompact, formatDuration } from "@/lib/time";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { msToRangeValue, rangeValueToMs } from "@/lib/date-range";
 import type { Delivery, Verdict } from "@/lib/api/types";
 import { useDeliveries } from "@/hooks/use-deliveries";
 import { useAllTasks } from "@/hooks/use-tasks";
@@ -27,71 +25,143 @@ const VERDICT_FILTERS: Array<{ value: "" | Verdict; label: string }> = [
 
 const PAGE_SIZE = 25;
 
-/** 时间范围控件输出的字符串 → 后端要的毫秒文本；空端保持空串。 */
-function msText(value: string | undefined, edge: "start" | "end"): string {
-  const ms = rangeValueToMs(value, "datetime", edge);
-  return ms === undefined ? "" : String(ms);
-}
-
-/** 列设置里的条目：与表头一一对应（序号列不在其中，固定保留） */
-const COLUMNS = [
-  { key: "task", label: "任务" },
-  { key: "create", label: "时间" },
-  { key: "op", label: "op" },
-  { key: "verdict", label: "结论" },
-  { key: "code", label: "分类码" },
-  { key: "stage", label: "段" },
-  { key: "record", label: "记录键" },
-  { key: "http", label: "HTTP" },
-  { key: "latency", label: "耗时" },
-  { key: "detail", label: "详情" },
-];
-
 export function DeliveriesPage() {
-  const [taskName, setTaskName] = useState("");
-  const [verdict, setVerdict] = useState<"" | Verdict>("");
   const [keyword, setKeyword] = useState("");
-  const [stage, setStage] = useState("");
-  const [code, setCode] = useState("");
-  const [recordKey, setRecordKey] = useState("");
-  const [startMs, setStartMs] = useState("");
-  const [endMs, setEndMs] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [colFilters, setColFilters] = useState<ColumnFilterValues>({});
   const [selected, setSelected] = useState<Delivery | null>(null);
   const navigate = useNavigate();
 
-  /** 三态：未激活 → 升序 → 降序 → 未激活（回到后端默认排序） */
-  const handleSort = (key: string) => {
-    setPage(1);
-    setSort((current) => {
-      if (current?.key !== key) return { key, dir: "asc" };
-      return current.dir === "asc" ? { key, dir: "desc" } : null;
-    });
-  };
+  const { data: tasks } = useAllTasks();
+
+  /** 列声明：筛选条件都挂在列上，工具条只留跨字段关键字 */
+  const columns: SpecColumn<Delivery>[] = [
+    {
+      key: "task_name",
+      title: "任务",
+      width: 132,
+      render: (_value, d) => <span className="font-mono text-[11px]">{d.task_name || "—"}</span>,
+      filter: { field: "task_name", options: (tasks ?? []).map((task) => ({ value: task.name, label: task.name })) },
+    },
+    {
+      key: "create_ms",
+      title: "时间",
+      width: 108,
+      className: "whitespace-nowrap font-mono text-[11px] text-muted",
+      render: (_value, d) => formatCompact(d.create_ms),
+      filter: { field: "create_ms", type: "datetime", precision: "datetime" },
+    },
+    {
+      key: "op",
+      title: "op",
+      width: 64,
+      align: "center",
+      className: "font-mono text-[11px] uppercase text-muted",
+      render: (_value, d) => d.op ?? "—",
+      filter: { field: "op", options: [{ value: "insert", label: "insert" }, { value: "update", label: "update" }, { value: "delete", label: "delete" }] },
+    },
+    {
+      key: "verdict",
+      title: "结论",
+      width: 84,
+      render: (_value, d) => <VerdictBadge verdict={d.verdict} dot />,
+      filter: { field: "verdict", options: VERDICT_FILTERS.filter((item) => item.value).map((item) => ({ value: item.value, label: item.label })) },
+    },
+    {
+      key: "code",
+      title: "分类码",
+      width: 150,
+      className: "font-mono text-[11px] text-ink-soft",
+      render: (_value, d) => d.code,
+      filter: { field: "code", type: "text", exact: true },
+    },
+    {
+      key: "stage",
+      title: "段",
+      width: 62,
+      render: (_value, d) => <StageBadge stage={d.stage} />,
+      filter: {
+        field: "stage",
+       
+        options: [
+          { value: "mapping", label: "映射" },
+          { value: "guard", label: "守卫" },
+          { value: "action", label: "动作" },
+          { value: "transport", label: "传输" },
+          { value: "verdict", label: "判定" },
+          { value: "extract", label: "抽取" },
+        ],
+      },
+    },
+    {
+      key: "record_key",
+      title: "记录键",
+      width: 210,
+      className: "font-mono text-[10.5px] text-muted",
+      render: (_value, d) => <div className="max-w-[210px] truncate"><span title={d.record_key ?? ""}>{d.record_key ?? "—"}</span></div>,
+      filter: { field: "record_key", type: "text", exact: true },
+    },
+    {
+      key: "http_status",
+      title: "HTTP",
+      width: 78,
+      align: "right",
+      className: "font-mono text-[11px] text-muted",
+      render: (_value, d) => d.http_status ?? "—",
+      filter: { field: "http_status", type: "number" },
+    },
+    {
+      key: "latency_ms",
+      title: "耗时",
+      width: 76,
+      align: "right",
+      className: "font-mono text-[11px] text-muted",
+      render: (_value, d) => formatDuration(d.latency_ms),
+      filter: { field: "latency_ms", type: "number" },
+    },
+    {
+      key: "detail",
+      title: "详情",
+      width: 120,
+      render: (_value, d) => (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="min-w-0 flex-1 truncate text-left text-[11px] text-muted hover:text-ink"
+            title={d.detail ?? ""}
+            onClick={() => setSelected(d)}
+          >
+            {d.detail ?? (d.request_body || d.response_body ? "查看报文" : "—")}
+          </button>
+          {d.group_id && (
+            <button
+              type="button"
+              className="shrink-0 text-[10.5px] text-accent hover:underline"
+              title="在错误分析中打开该问题组"
+              onClick={() => navigate(`/errors?selected=${encodeURIComponent(d.group_id!)}&tab=groups`)}
+            >归因</button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   const debounced = useDebounced(keyword, 250);
-  const { data: tasks } = useAllTasks();
 
   const query = useMemo(
     () => ({
-      task_name: taskName || undefined,
-      verdict: verdict || undefined,
+      ...specColumnFilterParams(columns, colFilters),
       keyword: debounced.trim() || undefined,
-      stage: stage || undefined,
-      code: code.trim() || undefined,
-      record_key: recordKey.trim() || undefined,
-      start_ms: startMs || undefined,
-      end_ms: endMs || undefined,
       pageNum: page,
       pageSize: PAGE_SIZE,
-      _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
+      _orderBy: sort ? `${sort.field}:${sort.dir}` : undefined,
     }),
-    [taskName, verdict, debounced, stage, code, recordKey, startMs, endMs, page, sort],
+    // columns 由本地数据派生，随 tasks 或语言变化重建；筛选/排序/分页才是真正的查询输入
+    [columns, colFilters, debounced, page, sort],
   );
 
-  const { data, isLoading, error, refetch, isFetching, isSuccess, isPlaceholderData } = useDeliveries(query);
+  const { data, isLoading, error, refetch, isSuccess, isPlaceholderData } = useDeliveries(query);
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -111,260 +181,43 @@ export function DeliveriesPage() {
 
       <div className="flex min-h-0 flex-1 flex-col">
       <Panel className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-            <Input
-              value={keyword}
-              placeholder="记录键 / 分类码"
-              className="h-8 w-[210px] pl-8 text-[12.5px]"
-              onChange={(e) => {
-                setKeyword(e.target.value);
-                setPage(1);
-              }}
+        {error ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <PanelState
+              title="投递记录加载失败"
+              description={(error as Error).message}
+              action={<Button size="sm" onClick={() => void refetch()}>重试</Button>}
             />
           </div>
-          <Select
-            value={taskName}
-            className="h-8 w-[190px] text-[12px]"
-            onChange={(e) => {
-              setTaskName(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">全部任务</option>
-            {(tasks ?? []).map((t) => (
-              <option key={t.id} value={t.name}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="失败阶段"
-            value={stage}
-            className="h-8 w-[118px] text-[12px]"
-            onChange={(e) => { setStage(e.target.value); setPage(1); }}
-          >
-            <option value="">全部阶段</option>
-            <option value="mapping">映射</option>
-            <option value="guard">守卫</option>
-            <option value="action">动作</option>
-            <option value="transport">传输</option>
-            <option value="verdict">判定</option>
-            <option value="extract">抽取</option>
-          </Select>
-          <Input
-            aria-label="错误码"
-            value={code}
-            placeholder="精确错误码"
-            className="h-8 w-[140px] text-[12px]"
-            onChange={(e) => { setCode(e.target.value); setPage(1); }}
-          />
-          <Button
-            size="sm"
-            variant={advancedOpen || recordKey || startMs || endMs ? "primary" : "secondary"}
-            icon={<Filter className="size-3.5" />}
-            onClick={() => setAdvancedOpen((open) => !open)}
-          >
-            更多筛选{[recordKey, startMs, endMs].filter(Boolean).length > 0 ? ` (${[recordKey, startMs, endMs].filter(Boolean).length})` : ""}
-          </Button>
-          <div className="flex items-center gap-1">
-            {VERDICT_FILTERS.map((item) => (
-              <button
-                key={item.value || "all"}
-                type="button"
-                onClick={() => {
-                  setVerdict(item.value);
-                  setPage(1);
-                }}
-                className={cn(
-                  "h-8 rounded-md border px-2.5 text-[12px] transition-colors",
-                  verdict === item.value
-                    ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                    : "border-line bg-surface text-ink-soft hover:bg-sunken",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {advancedOpen && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/25 px-3 py-2">
-            <Input
-              aria-label="记录键精确匹配"
-              value={recordKey}
-              placeholder="记录键精确匹配"
-              className="h-8 w-[230px] text-[12px]"
-              onChange={(e) => { setRecordKey(e.target.value); setPage(1); }}
-            />
-            <DateRangePicker
-              label="时间"
-              precision="datetime"
-              value={{ start: msToRangeValue(startMs, "datetime"), end: msToRangeValue(endMs, "datetime") }}
-              onChange={(next) => {
-                setStartMs(msText(next.start, "start"));
-                setEndMs(msText(next.end, "end"));
-                setPage(1);
-              }}
-            />
-            <Button size="xs" variant="ghost" onClick={() => { setRecordKey(""); setStartMs(""); setEndMs(""); }}>清空更多条件</Button>
-            <span className="text-[10.5px] text-muted">时间筛选按记录产生时刻；空值不会按 0 坐标匹配。</span>
-          </div>
-        )}
-
-        <TableShell
+        ) : (
+        <SpecTable<Delivery>
           pageKey="deliveries"
           minWidth={960}
-          total={total}
-          onRefresh={() => void refetch()}
-          refreshing={isFetching}
-          columns={COLUMNS}
-        >
-            <thead>
-              <tr>
-                <Th sticky sortKey="task_name" sort={sort} onSort={handleSort} className="w-[132px]">
-                  任务
-                </Th>
-                <Th sortKey="create_ms" sort={sort} onSort={handleSort} className="w-[108px]">
-                  时间
-                </Th>
-                <Th align="center" sortKey="op" sort={sort} onSort={handleSort} className="w-[64px]">
-                  op
-                </Th>
-                <Th sortKey="verdict" sort={sort} onSort={handleSort} className="w-[84px]">
-                  结论
-                </Th>
-                <Th sortKey="code" sort={sort} onSort={handleSort} className="w-[150px]">
-                  分类码
-                </Th>
-                <Th sortKey="stage" sort={sort} onSort={handleSort} className="w-[62px]">
-                  段
-                </Th>
-                <Th sortKey="record_key" sort={sort} onSort={handleSort} className="w-[210px]">
-                  记录键
-                </Th>
-                <Th align="right" sortKey="http_status" sort={sort} onSort={handleSort} className="w-[78px]">
-                  HTTP
-                </Th>
-                <Th align="right" sortKey="latency_ms" sort={sort} onSort={handleSort} className="w-[76px]">
-                  耗时
-                </Th>
-                <Th stickyRight className="w-[120px]">
-                  详情
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading || error || (data?.list ?? []).length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="border-b border-line px-3 py-2">
-                    <div className="flex min-h-[240px] items-center justify-center">
-                      {isLoading ? (
-                        <div className="w-full space-y-2 p-3">
-                          {Array.from({ length: 6 }).map((_, i) => (
-                            <Skeleton key={i} className="h-9 w-full" />
-                          ))}
-                        </div>
-                      ) : error ? (
-                        <PanelState
-                          title="投递记录加载失败"
-                          description={(error as Error).message}
-                          action={
-                            <Button size="sm" onClick={() => void refetch()}>
-                              重试
-                            </Button>
-                          }
-                        />
-                      ) : (
-                        <span className="text-[12px] text-muted">没有符合条件的投递记录。</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : (data?.list ?? []).map((d) => (
-                <tr key={`${d.source}-${d.id}`} className="hover:bg-sunken/50">
-                  <Td sticky mono className="text-[11px]">
-                    {d.task_name || "—"}
-                  </Td>
-                  <Td mono className="whitespace-nowrap text-[11px] text-muted">
-                    {formatCompact(d.create_ms)}
-                  </Td>
-                  <Td align="center" mono className="text-[11px] uppercase text-muted">
-                    {d.op ?? "—"}
-                  </Td>
-                  <Td>
-                    <VerdictBadge verdict={d.verdict} dot />
-                  </Td>
-                  <Td mono className="text-[11px] text-ink-soft">
-                    {d.code}
-                  </Td>
-                  <Td>
-                    <StageBadge stage={d.stage} />
-                  </Td>
-                  <Td mono className="max-w-[210px] truncate text-[10.5px] text-muted" >
-                    <span title={d.record_key ?? ""}>{d.record_key ?? "—"}</span>
-                  </Td>
-                  <Td align="right" mono className="text-[11px] text-muted">
-                    {d.http_status ?? "—"}
-                  </Td>
-                  <Td align="right" mono className="text-[11px] text-muted">
-                    {formatDuration(d.latency_ms)}
-                  </Td>
-                  <Td stickyRight className="max-w-[140px]">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 truncate text-left text-[11px] text-muted hover:text-ink"
-                        title={d.detail ?? ""}
-                        onClick={() => setSelected(d)}
-                      >
-                        {d.detail ?? (d.request_body || d.response_body ? "查看报文" : "—")}
-                      </button>
-                      {d.group_id && (
-                        <button
-                          type="button"
-                          className="shrink-0 text-[10.5px] text-accent hover:underline"
-                          title="在错误分析中打开该问题组"
-                          onClick={() => navigate(`/errors?selected=${encodeURIComponent(d.group_id!)}&tab=groups`)}
-                        >归因</button>
-                      )}
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <TableFoot colSpan={10}>
-                <div className="flex items-center justify-between">
-                  <span>
-                    第 {page} / {pages} 页 · 每页 {PAGE_SIZE} 条
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon={<ChevronLeft className="size-3" />}
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      上一页
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      iconRight={<ChevronRight className="size-3" />}
-                      disabled={page >= pages}
-                      onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                    >
-                      下一页
-                    </Button>
-                  </div>
-                </div>
-              </TableFoot>
-            </tfoot>
-          </TableShell>
+          columns={columns}
+          dataSource={data?.list ?? []}
+          rowKey="id"
+          loading={isLoading}
+          onReload={() => void refetch()}
+          sort={sort}
+          onSortChange={(next) => { setPage(1); setSort(next); }}
+          columnFilters={colFilters}
+          onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
+          toolbarLeft={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+              <Input
+                aria-label="关键字"
+                value={keyword}
+                placeholder="记录键 / 分类码"
+                className="h-8 w-[210px] pl-8 text-[12.5px]"
+                onChange={(event) => { setKeyword(event.target.value); setPage(1); }}
+              />
+            </div>
+          }
+          pagination={{ current: page, pageSize: PAGE_SIZE, total, onChange: (next) => setPage(next) }}
+          locale={{ emptyText: <PanelState title="没有符合条件的投递记录" description="可清空列筛选或关键字后重试。" /> }}
+        />
+        )}
       </Panel>
 
       <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">
