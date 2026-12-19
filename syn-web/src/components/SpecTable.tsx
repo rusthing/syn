@@ -244,6 +244,13 @@ export function SpecTable<T extends object>({
 
   const visible = allColumns.filter(({ key }) => !hidden.includes(key));
 
+  // 当前排序的列名，工具条下方用它显示一枚可清除的排序条件
+  const sortTitle = useMemo(() => {
+    if (!sort) return "";
+    const hit = allColumns.find((item) => item.sortField && item.sortField === sort.field);
+    return hit && typeof hit.column.title === "string" ? hit.column.title : "";
+  }, [allColumns, sort]);
+
   // 声明了 filter 的列（按列 key 索引），表头漏斗与条件标签都用这一份
   const filterables = useMemo(() => {
     const map = new Map<string, ColumnFilterableColumn>();
@@ -402,6 +409,16 @@ export function SpecTable<T extends object>({
                       <span className="truncate">{typeof column.title === "string" ? column.title : key}</span>
                     </label>
                   ))}
+                  <button
+                    type="button"
+                    className="mt-1 flex w-full items-center justify-center gap-1 rounded border border-line px-2 py-1 text-[11.5px] text-muted transition-colors hover:border-accent hover:text-accent-strong"
+                    onClick={() => {
+                      setHidden([]);
+                      setWidths({});
+                      writeJson(`${pageKey}.table.hidden`, []);
+                      writeJson(`${pageKey}.table.widths`, {});
+                    }}
+                  >恢复默认列</button>
                 </div>
               )}
             </div>
@@ -419,8 +436,19 @@ export function SpecTable<T extends object>({
         </div>
       </div>
 
-      {activeFilters.length > 0 && (
+      {(activeFilters.length > 0 || (sort && onSortChange)) && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-2">
+          {sort && onSortChange && (
+            <button
+              type="button"
+              title="点击清除排序"
+              onClick={() => onSortChange(null)}
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-sunken px-2 py-0.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent-strong"
+            >
+              排序：{sortTitle || sort.field}{sort.dir === "asc" ? " ↑" : " ↓"}
+              <span aria-hidden className="text-muted">×</span>
+            </button>
+          )}
           {activeFilters.map((item) => (
             <button
               key={item.key}
@@ -432,13 +460,15 @@ export function SpecTable<T extends object>({
               {item.label}<span aria-hidden className="text-muted">×</span>
             </button>
           ))}
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="rounded px-1 text-[11.5px] text-muted transition-colors hover:text-accent-strong"
-          >
-            清除全部
-          </button>
+          {activeFilters.length > 0 && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="rounded px-1 text-[11.5px] text-muted transition-colors hover:text-accent-strong"
+            >
+              清除全部
+            </button>
+          )}
         </div>
       )}
 

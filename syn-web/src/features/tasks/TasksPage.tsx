@@ -4,11 +4,11 @@ import { FlaskConical, Pencil, Plus, Search, Trash2, Workflow } from "lucide-rea
 import { Button, IconButton } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input, Select } from "@/components/ui/Field";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
+import { PanelState } from "@/components/ui/Panel";
 import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { TableShell, Td, Th } from "@/components/table";
+import { SpecTable, type SpecColumn } from "@/components/SpecTable";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/syn-utils";
@@ -17,22 +17,19 @@ import type { SyncTask } from "@/lib/api/types";
 import { countRules, verdictRules } from "@/lib/spec/rules";
 import { useTaskMutations, useTasksPage } from "@/hooks/use-tasks";
 import { useDebounced } from "@/hooks/use-debounce";
-import { nextSort, sortRows } from "@/lib/sort-rows";
+import { sortRows } from "@/lib/sort-rows";
 import { TaskEditorDrawer } from "./TaskEditorDrawer";
 
-/** 列设置条目：与表头一一对应 */
-const COLUMNS = [
-  { key: "task", label: "任务" },
-  { key: "topic", label: "topic" },
-  { key: "order", label: "排序" },
-  { key: "target", label: "目标" },
-  { key: "spec", label: "五段" },
-  { key: "hits", label: "24h 命中" },
-  { key: "fail", label: "失败率" },
-  { key: "last", label: "最近命中" },
-  { key: "enabled", label: "启用" },
-  { key: "ops", label: "操作", actions: true },
-];
+/** 本地排序：SpecTable 的排序字段与页面 sort.key 一一对应 */
+const SORT_FIELDS: Record<string, string> = {
+  name: "name",
+  topic: "topic",
+  order: "order",
+  hits: "hits",
+  fail: "fail",
+  last: "last",
+  enabled: "enabled",
+};
 
 export function TasksPage() {
   const [keyword, setKeyword] = useState("");
@@ -44,8 +41,6 @@ export function TasksPage() {
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
 
   /** 任务列表一次取满（pageSize 100），排序走本地 */
-  const handleSort = (key: string) => setSort((current) => nextSort(current, key));
-
   const debounced = useDebounced(keyword, 250);
   const navigate = useNavigate();
   const toast = useToast();
@@ -62,7 +57,7 @@ export function TasksPage() {
     [debounced, topic, enabled],
   );
 
-  const { data, isLoading, error, refetch, isFetching } = useTasksPage(query);
+  const { data, isLoading, error, refetch } = useTasksPage(query);
 
   const topics = useMemo(() => {
     const set = new Set((data?.list ?? []).map((t) => t.topic));
@@ -70,6 +65,151 @@ export function TasksPage() {
   }, [data]);
 
   /** 排序后的行：命中/失败率/最近命中这些是从 stats 里算的，取值要绕一层 */
+  const columns: SpecColumn<SyncTask>[] = [
+    {
+      title: "任务",
+      dataIndex: "name",
+      width: 240,
+      sortable: true,
+      fixed: "left",
+      render: (_value, task) => (
+        <button
+          type="button"
+          className="flex min-w-0 flex-col items-start text-left"
+          onClick={() => setEditing(task)}
+        >
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-medium text-ink">{task.name}</span>
+            <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
+              v{task.version}
+            </span>
+          </span>
+          <span className="truncate font-mono text-[10.5px] text-muted">#{task.id}</span>
+        </button>
+      ),
+    },
+    {
+      title: "topic",
+      dataIndex: "topic",
+      width: 150,
+      sortable: true,
+      render: (value) => <span className="font-mono text-[11px]">{String(value ?? "")}</span>,
+    },
+    {
+      title: "排序",
+      dataIndex: "order",
+      width: 62,
+      align: "center",
+      sortable: true,
+      render: (_value, task) => <span className="font-mono">{task.sort_order}</span>,
+    },
+    {
+      title: "目标",
+      dataIndex: "target",
+      width: 150,
+      render: (_value, task) => (
+        <>
+          <span className="block text-[12px] text-ink-soft">{task.spec.target.service}</span>
+          <span className="block truncate font-mono text-[10.5px] text-muted">{task.spec.target.base}</span>
+        </>
+      ),
+    },
+    {
+      title: "五段",
+      key: "spec",
+      width: 120,
+      render: (_value, task) => <StageDots task={task} />,
+    },
+    {
+      title: "24h 命中",
+      dataIndex: "hits",
+      width: 92,
+      align: "right",
+      sortable: true,
+      render: (_value, task) => <span className="font-mono">{task.stats.total.toLocaleString()}</span>,
+    },
+    {
+      title: "失败率",
+      dataIndex: "fail",
+      width: 78,
+      align: "right",
+      sortable: true,
+      render: (_value, task) => {
+        if (task.stats.total === 0) return <span className="text-[11px] text-muted">—</span>;
+        const bad = task.stats.fatal + task.stats.retriable;
+        const badRate = percent(bad, task.stats.total || 1);
+        return (
+          <span
+            className={cn(
+              "tnum font-mono text-[11.5px]",
+              badRate >= 1 ? "text-danger" : badRate > 0 ? "text-warn" : "text-muted",
+            )}
+          >
+            {badRate.toFixed(badRate < 1 ? 1 : 0)}%
+          </span>
+        );
+      },
+    },
+    {
+      title: "最近命中",
+      dataIndex: "last",
+      width: 86,
+      sortable: true,
+      render: (_value, task) => (
+        <span className="text-[11.5px] text-muted">
+          {task.stats.last_hit_ms ? formatRelative(task.stats.last_hit_ms) : "—"}
+        </span>
+      ),
+    },
+    {
+      title: "启用",
+      dataIndex: "enabled",
+      width: 76,
+      align: "center",
+      render: (_value, task) => (
+        <Switch
+          checked={task.enabled}
+          size="sm"
+          onText="启用"
+          offText="停用"
+          label={`${task.enabled ? "停用" : "启用"} ${task.name}`}
+          busy={toggle.isPending}
+          onChange={(next) =>
+            toggle.mutate(
+              { id: task.id, enabled: next },
+              {
+                onSuccess: () => toast.success(next ? "已启用" : "已停用", "已通知各副本刷新执行器快照"),
+                onError: (err: Error) => toast.error("操作失败", err.message),
+              },
+            )
+          }
+        />
+      ),
+    },
+    {
+      title: "操作",
+      key: "ops",
+      width: 132,
+      align: "right",
+      render: (_value, task) => (
+        <div className="flex items-center justify-end gap-0.5">
+          <IconButton
+            label="试跑这条任务"
+            onClick={() => navigate(`/playground?topic=${encodeURIComponent(task.topic)}&task=${task.id}`)}
+          >
+            <FlaskConical className="size-3.5" />
+          </IconButton>
+          <IconButton label="编辑" onClick={() => setEditing(task)}>
+            <Pencil className="size-3.5" />
+          </IconButton>
+          <IconButton label="删除" tone="danger" onClick={() => setRemoving(task)}>
+            <Trash2 className="size-3.5" />
+          </IconButton>
+        </div>
+      ),
+    },
+  ];
+
   const rows = useMemo<SyncTask[]>(
     () =>
       sortRows<SyncTask>(data?.list ?? [], sort, (key: string, row: SyncTask) => {
@@ -144,7 +284,7 @@ export function TasksPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
-      <Panel className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
@@ -186,174 +326,33 @@ export function TasksPage() {
           </div>
         </div>
 
-        <TableShell
+        {error && !isLoading && (
+          <div className="mb-3 rounded-lg border border-line bg-surface p-4">
+            <PanelState
+              title="任务加载失败"
+              description={(error as Error).message}
+              action={
+                <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+                  重试
+                </Button>
+              }
+            />
+          </div>
+        )}
+
+        <SpecTable<SyncTask>
           pageKey="tasks"
           minWidth={900}
-          total={data?.total ?? 0}
-          onRefresh={() => void refetch()}
-          refreshing={isFetching}
-          columns={COLUMNS}
-        >
-            <thead>
-              <tr>
-                <Th sticky sortKey="name" sort={sort} onSort={handleSort} className="w-[240px]">
-                  任务
-                </Th>
-                <Th sortKey="topic" sort={sort} onSort={handleSort} className="w-[150px]">
-                  topic
-                </Th>
-                <Th align="center" sortKey="order" sort={sort} onSort={handleSort} className="w-[62px]">
-                  排序
-                </Th>
-                <Th className="w-[150px]">目标</Th>
-                <Th className="w-[120px]">五段</Th>
-                <Th align="right" sortKey="hits" sort={sort} onSort={handleSort} className="w-[92px]">
-                  24h 命中
-                </Th>
-                <Th align="right" sortKey="fail" sort={sort} onSort={handleSort} className="w-[78px]">
-                  失败率
-                </Th>
-                <Th sortKey="last" sort={sort} onSort={handleSort} className="w-[86px]">
-                  最近命中
-                </Th>
-                <Th align="center" stickyRight stickyRightOffset="var(--table-actions-w, 132px)" className="w-[76px]">
-                  启用
-                </Th>
-                <Th align="right" stickyRight className="w-[132px]">
-                  操作
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading || error || rows.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="border-b border-line px-3 py-2">
-                    <div className="flex min-h-[240px] items-center justify-center">
-                      {isLoading ? (
-                        <div className="w-full space-y-2 p-3">
-                          {Array.from({ length: 4 }).map((_, i) => (
-                            <Skeleton key={i} className="h-11 w-full" />
-                          ))}
-                        </div>
-                      ) : error ? (
-                        <PanelState
-                          title="任务加载失败"
-                          description={(error as Error).message}
-                          action={
-                            <Button size="sm" variant="secondary" onClick={() => void refetch()}>
-                              重试
-                            </Button>
-                          }
-                        />
-                      ) : (
-                        <span className="text-[12px] text-muted">没有符合条件的任务。换个筛选，或新建一个。</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : rows.map((task) => {
-                const bad = task.stats.fatal + task.stats.retriable;
-                const badRate = percent(bad, task.stats.total || 1);
-                return (
-                  <tr
-                    key={task.id}
-                    className={cn("group transition-colors hover:bg-sunken/50", !task.enabled && "opacity-60")}
-                  >
-                    <Td sticky>
-                      <button
-                        type="button"
-                        className="flex min-w-0 flex-col items-start text-left"
-                        onClick={() => setEditing(task)}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate text-[13px] font-medium text-ink">{task.name}</span>
-                          <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
-                            v{task.version}
-                          </span>
-                        </span>
-                        <span className="truncate font-mono text-[10.5px] text-muted">#{task.id}</span>
-                      </button>
-                    </Td>
-                    <Td mono className="text-[11px]">
-                      {task.topic}
-                    </Td>
-                    <Td align="center" mono>
-                      {task.sort_order}
-                    </Td>
-                    <Td>
-                      <span className="block text-[12px] text-ink-soft">{task.spec.target.service}</span>
-                      <span className="block truncate font-mono text-[10.5px] text-muted">{task.spec.target.base}</span>
-                    </Td>
-                    <Td>
-                      <StageDots task={task} />
-                    </Td>
-                    <Td align="right" mono>
-                      {task.stats.total.toLocaleString()}
-                    </Td>
-                    <Td align="right">
-                      {task.stats.total === 0 ? (
-                        <span className="text-[11px] text-muted">—</span>
-                      ) : (
-                        <span
-                          className={cn(
-                            "tnum font-mono text-[11.5px]",
-                            badRate >= 1 ? "text-danger" : badRate > 0 ? "text-warn" : "text-muted",
-                          )}
-                        >
-                          {badRate.toFixed(badRate < 1 ? 1 : 0)}%
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <span className="text-[11.5px] text-muted">
-                        {task.stats.last_hit_ms ? formatRelative(task.stats.last_hit_ms) : "—"}
-                      </span>
-                    </Td>
-                    <Td align="center" stickyRight stickyRightOffset="var(--table-actions-w, 132px)">
-                      <Switch
-                        checked={task.enabled}
-                        size="sm"
-                        onText="启用"
-                        offText="停用"
-                        label={`${task.enabled ? "停用" : "启用"} ${task.name}`}
-                        busy={toggle.isPending}
-                        onChange={(next) =>
-                          toggle.mutate(
-                            { id: task.id, enabled: next },
-                            {
-                              onSuccess: () =>
-                                toast.success(
-                                  next ? "已启用" : "已停用",
-                                  "已通知各副本刷新执行器快照",
-                                ),
-                              onError: (err: Error) => toast.error("操作失败", err.message),
-                            },
-                          )
-                        }
-                      />
-                    </Td>
-                    <Td align="right" stickyRight className="w-[132px]">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <IconButton
-                          label="试跑这条任务"
-                          onClick={() => navigate(`/playground?topic=${encodeURIComponent(task.topic)}&task=${task.id}`)}
-                        >
-                          <FlaskConical className="size-3.5" />
-                        </IconButton>
-                        <IconButton label="编辑" onClick={() => setEditing(task)}>
-                          <Pencil className="size-3.5" />
-                        </IconButton>
-                        <IconButton label="删除" tone="danger" onClick={() => setRemoving(task)}>
-                          <Trash2 className="size-3.5" />
-                        </IconButton>
-                      </div>
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableShell>
-      </Panel>
+          onReload={() => void refetch()}
+          columns={columns}
+          dataSource={rows}
+          loading={isLoading}
+          sort={sort ? { field: sort.key, dir: sort.dir } : null}
+          onSortChange={(next) => setSort(next ? { key: next.field, dir: next.dir } : null)}
+          sortFields={SORT_FIELDS}
+          locale={{ emptyText: "没有符合条件的任务。换个筛选，或新建一个。" }}
+        />
+      </div>
 
       <p className="mt-2 shrink-0 px-1 text-[11px] leading-relaxed text-muted">
         配置改的是库里的 <code className="font-mono">syn_task</code>，执行器读的是内存快照：

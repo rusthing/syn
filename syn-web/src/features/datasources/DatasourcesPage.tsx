@@ -9,29 +9,25 @@ import { useState } from "react";
 import { DatabaseZap, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Drawer";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
+import { PanelState } from "@/components/ui/Panel";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { TableShell, Td, Th } from "@/components/table";
+import { SpecTable, type SpecColumn } from "@/components/SpecTable";
 import { useToast } from "@/components/ui/Toast";
-import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/time";
 import type { DatasourceInfo } from "@/lib/api/types";
 import { useDatasourceMutations, useDatasources } from "@/hooks/use-sources";
-import { nextSort, sortRows, type SortState } from "@/lib/sort-rows";
+import { sortRows, type SortState } from "@/lib/sort-rows";
 import { DatasourceEditorDrawer } from "./DatasourceEditorDrawer";
 
-/** 列设置条目：与表头一一对应 */
-const COLUMNS = [
-  { key: "name", label: "名称" },
-  { key: "code", label: "编码 code" },
-  { key: "target", label: "目标（脱敏）" },
-  { key: "pool", label: "连接池上限" },
-  { key: "remark", label: "备注" },
-  { key: "update", label: "更新时间" },
-  { key: "enabled", label: "启用" },
-  { key: "ops", label: "操作", actions: true },
-];
+/** 本地排序：SpecTable 的排序字段与页面 sort.key 一一对应 */
+const SORT_FIELDS: Record<string, string> = {
+  name: "name",
+  code: "code",
+  maxConnections: "maxConnections",
+  update_ms: "update_ms",
+  enabled: "enabled",
+};
 
 export function DatasourcesPage() {
   const { data, isLoading, error, refetch } = useDatasources();
@@ -46,14 +42,116 @@ export function DatasourcesPage() {
   /** 数据源是全量列表（没有分页参数），排序在本地做 */
   const [sort, setSort] = useState<SortState | null>(null);
 
-  const handleSort = (key: string) => setSort((current) => nextSort(current, key));
-
   const list = sortRows<DatasourceInfo>(data ?? [], sort, (key, row) => {
     if (key === "update_ms") return row.update_ms ?? null;
     if (key === "maxConnections") return row.maxConnections;
     if (key === "enabled") return row.enabled;
     return (row as unknown as Record<string, unknown>)[key] ?? null;
   });
+  const columns: SpecColumn<DatasourceInfo>[] = [
+    {
+      title: "名称",
+      dataIndex: "name",
+      width: 150,
+      sortable: true,
+      fixed: "left",
+      render: (_value, d) => (
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[12.5px] font-medium text-ink">{d.name}</span>
+          <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">v{d.version}</span>
+        </span>
+      ),
+    },
+    {
+      title: "编码 code",
+      dataIndex: "code",
+      width: 140,
+      sortable: true,
+      render: (value) => <span className="font-mono text-[11px]">{String(value ?? "")}</span>,
+    },
+    {
+      title: "目标（脱敏）",
+      dataIndex: "target",
+      width: 200,
+      render: (_value, d) => (
+        <span className="flex items-center gap-1.5">
+          <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
+            {d.engine === "mysql" ? "MySQL" : d.engine === "sqlite" ? "SQLite" : "PG"}
+          </span>
+          {d.target ?? <span className="text-muted">—</span>}
+        </span>
+      ),
+    },
+    {
+      title: "连接池上限",
+      dataIndex: "maxConnections",
+      width: 104,
+      align: "right",
+      sortable: true,
+      render: (value) => <span className="font-mono">{String(value ?? "")}</span>,
+    },
+    {
+      title: "备注",
+      dataIndex: "remark",
+      width: 180,
+      ellipsis: true,
+      render: (value) => (value == null ? <span className="text-muted">—</span> : String(value)),
+    },
+    {
+      title: "更新时间",
+      dataIndex: "update_ms",
+      width: 110,
+      sortable: true,
+      render: (value) => (
+        <span className="text-[11.5px] text-muted">
+          {typeof value === "number" ? formatRelative(value) : "—"}
+        </span>
+      ),
+    },
+    {
+      title: "启用",
+      dataIndex: "enabled",
+      width: 76,
+      align: "center",
+      render: (_value, d) => (
+        <Switch
+          checked={d.enabled}
+          size="sm"
+          onText="启用"
+          offText="停用"
+          label={`${d.enabled ? "停用" : "启用"} ${d.name}`}
+          busy={setEnabled.isPending && setEnabled.variables?.id === d.id}
+          onChange={(next) =>
+            setEnabled.mutate(
+              { id: d.id, enabled: next },
+              {
+                onSuccess: () =>
+                  toast.success(next ? "已启用" : "已停用", `${d.code} · 引用它的配置需重新保存才生效`),
+                onError: (e: Error) => toast.error("操作失败", e.message),
+              },
+            )
+          }
+        />
+      ),
+    },
+    {
+      title: "操作",
+      key: "ops",
+      width: 96,
+      align: "right",
+      render: (_value, d) => (
+        <div className="flex items-center justify-end gap-0.5">
+          <IconButton label="编辑数据源" onClick={() => setEditor({ open: true, datasource: d })}>
+            <Pencil className="size-3.5" />
+          </IconButton>
+          <IconButton label="删除数据源" tone="danger" onClick={() => setRemoving(d)}>
+            <Trash2 className="size-3.5" />
+          </IconButton>
+        </div>
+      ),
+    },
+  ];
+
   const enabled = list.filter((d) => d.enabled).length;
   const connTotal = list.reduce((acc, d) => acc + d.maxConnections, 0);
 
@@ -98,141 +196,32 @@ export function DatasourcesPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
-      <Panel className="flex min-h-0 flex-1 flex-col">
-          <TableShell
-            pageKey="datasources"
-            minWidth={1040}
-            total={list.length}
-            onRefresh={() => void refetch()}
-            columns={COLUMNS}
-          >
-            <thead>
-              <tr>
-                <Th sticky sortKey="name" sort={sort} onSort={handleSort} className="w-[150px]">
-                  名称
-                </Th>
-                <Th sortKey="code" sort={sort} onSort={handleSort} className="w-[140px]">
-                  编码 code
-                </Th>
-                <Th className="w-[200px]">目标（脱敏）</Th>
-                <Th align="right" sortKey="maxConnections" sort={sort} onSort={handleSort} className="w-[104px]">
-                  连接池上限
-                </Th>
-                <Th className="w-[180px]">备注</Th>
-                <Th sortKey="update_ms" sort={sort} onSort={handleSort} className="w-[110px]">
-                  更新时间
-                </Th>
-                <Th align="center" stickyRight stickyRightOffset="var(--table-actions-w, 96px)" className="w-[76px]">
-                  启用
-                </Th>
-                <Th align="right" stickyRight className="w-[96px]">
-                  操作
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading || error || list.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="border-b border-line px-3 py-2">
-                    <div className="flex min-h-[240px] items-center justify-center">
-                      {isLoading ? (
-                        <div className="w-full space-y-2 p-3">
-                          {Array.from({ length: 3 }).map((_, i) => (
-                            <Skeleton key={i} className="h-11 w-full" />
-                          ))}
-                        </div>
-                      ) : error ? (
-                        <PanelState
-                          title="数据源加载失败"
-                          description={(error as Error).message}
-                          action={
-                            <Button size="sm" variant="secondary" onClick={() => void refetch()}>
-                              重试
-                            </Button>
-                          }
-                        />
-                      ) : (
-                        <span className="text-[12px] text-muted">还没有数据源。点右上角「新增数据源」建一个。</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : list.map((d) => (
-                <tr
-                  key={d.id}
-                  className={cn(
-                    "group transition-colors hover:bg-sunken/50",
-                    !d.enabled && "opacity-60",
-                  )}
-                >
-                  <Td sticky>
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[12.5px] font-medium text-ink">{d.name}</span>
-                      <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
-                        v{d.version}
-                      </span>
-                    </span>
-                  </Td>
-                  <Td mono className="text-[11px]">
-                    {d.code}
-                  </Td>
-                  <Td mono className="text-[11px]">
-                    <span className="flex items-center gap-1.5">
-                      <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
-                        {d.engine === "mysql" ? "MySQL" : d.engine === "sqlite" ? "SQLite" : "PG"}
-                      </span>
-                      {d.target ?? <span className="text-muted">—</span>}
-                    </span>
-                  </Td>
-                  <Td align="right" mono>
-                    {d.maxConnections}
-                  </Td>
-                  <Td className="max-w-[180px] truncate text-[11.5px]">
-                    {d.remark ?? <span className="text-muted">—</span>}
-                  </Td>
-                  <Td>
-                    <span className="text-[11.5px] text-muted">
-                      {d.update_ms ? formatRelative(d.update_ms) : "—"}
-                    </span>
-                  </Td>
-                  <Td align="center" stickyRight stickyRightOffset="var(--table-actions-w, 96px)">
-                    <Switch
-                      checked={d.enabled}
-                      size="sm"
-                      onText="启用"
-                      offText="停用"
-                      label={`${d.enabled ? "停用" : "启用"} ${d.name}`}
-                      busy={setEnabled.isPending && setEnabled.variables?.id === d.id}
-                      onChange={(next) =>
-                        setEnabled.mutate(
-                          { id: d.id, enabled: next },
-                          {
-                            onSuccess: () =>
-                              toast.success(
-                                next ? "已启用" : "已停用",
-                                `${d.code} · 引用它的配置需重新保存才生效`,
-                              ),
-                            onError: (e: Error) => toast.error("操作失败", e.message),
-                          },
-                        )
-                      }
-                    />
-                  </Td>
-                  <Td align="right" stickyRight className="w-[96px]">
-                    <div className="flex items-center justify-end gap-0.5">
-                      <IconButton label="编辑数据源" onClick={() => setEditor({ open: true, datasource: d })}>
-                        <Pencil className="size-3.5" />
-                      </IconButton>
-                      <IconButton label="删除数据源" tone="danger" onClick={() => setRemoving(d)}>
-                        <Trash2 className="size-3.5" />
-                      </IconButton>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableShell>
-      </Panel>
+      {error && !isLoading && (
+        <div className="mb-3 rounded-lg border border-line bg-surface p-4">
+          <PanelState
+            title="数据源加载失败"
+            description={(error as Error).message}
+            action={
+              <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+                重试
+              </Button>
+            }
+          />
+        </div>
+      )}
+
+      <SpecTable<DatasourceInfo>
+        pageKey="datasources"
+        minWidth={1040}
+        onReload={() => void refetch()}
+        columns={columns}
+        dataSource={list}
+        loading={isLoading}
+        sort={sort ? { field: sort.key, dir: sort.dir } : null}
+        onSortChange={(next) => setSort(next ? { key: next.field, dir: next.dir } : null)}
+        sortFields={SORT_FIELDS}
+        locale={{ emptyText: "还没有数据源。点右上角「新增数据源」建一个。" }}
+      />
 
       <p className="mt-2 flex shrink-0 items-start gap-1.5 px-1 text-[11px] leading-relaxed text-muted">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" />
