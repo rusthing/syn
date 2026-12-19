@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw, RotateCcw, Search, ShieldQuestion, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, RefreshCw, RotateCcw, Search, ShieldQuestion, SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/page";
 import { Button, Input, Select } from "@/components/ui/primitives";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
+import { Panel, PanelState } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
-import { TableFoot, TableShell, Td, Th } from "@/components/table";
+import { SpecTable, type SpecColumn } from "@/components/SpecTable";
 import { Badge } from "@/components/ui/Badge";
 import { useAllTasks } from "@/hooks/use-tasks";
 import { useSources } from "@/hooks/use-sources";
@@ -213,6 +213,141 @@ export function ErrorAnalysisPage() {
     }
   };
 
+  const groupColumns: SpecColumn<ErrorGroup>[] = [
+    {
+      key: "problem",
+      title: "问题 / 错误码",
+      render: (_value, group) => (
+        <div className="max-w-[310px]">
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[11.5px] font-medium text-ink">{group.code}</span>
+            {group.scope === "extract" && <Badge tone="violet">抽取</Badge>}
+          </div>
+          <div className="mt-0.5 truncate text-[10.5px] text-muted" title={group.lastDetail ?? group.normalizedReason ?? ""}>
+            {group.lastDetail || group.normalizedReason || familyLabel(group.errorFamily)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "source",
+      title: "任务 / 来源",
+      render: (_value, group) => (
+        <>
+          <div className="max-w-[170px] truncate text-[11.5px]" title={group.taskName ?? group.sourceName ?? ""}>{group.taskName || group.sourceName || "未知来源"}</div>
+          <div className="max-w-[170px] truncate font-mono text-[10px] text-muted" title={group.topic ?? ""}>{group.topic || "—"}</div>
+        </>
+      ),
+    },
+    {
+      key: "stage",
+      title: "阶段",
+      render: (_value, group) => (
+        <>
+          <StageTag stage={group.stage} />
+          <div className="mt-0.5 text-[10px] text-muted">{familyLabel(group.errorFamily)}</div>
+        </>
+      ),
+    },
+    {
+      key: "counts",
+      title: "事件 / 实例",
+      align: "right",
+      className: "font-mono",
+      render: (_value, group) => (
+        <>
+          <span className="text-[12px] font-semibold text-ink">{count(group.eventCount)}</span>
+          <span className="mx-1 text-muted">/</span>
+          <span>{count(group.instanceCount)}</span>
+        </>
+      ),
+    },
+    {
+      key: "recovery",
+      title: "恢复状态",
+      render: (_value, group) => (
+        <>
+          <RecoveryBadge state={group.scope === "extract" ? "not_applicable" : group.recoveryState} />
+          <div className="mt-0.5 text-[10px] text-muted">
+            {group.scope === "extract" ? "按抽取轮次核查" : `${count(group.unrecoveredCount)} 未恢复 · ${count(group.uncorrelatableCount) + count(group.unknownCount)} 无法关联`}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: "last",
+      title: "最近发生",
+      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
+      render: (_value, group) => formatCompact(group.lastSeenMs),
+    },
+    {
+      key: "evidence",
+      title: "证据",
+      render: (_value, group) => (group.evidenceComplete ? <Badge tone="success">完整</Badge> : <Badge tone="warn">有缺口</Badge>),
+    },
+    {
+      key: "actions",
+      title: "",
+      width: 86,
+      render: (_value, group) => (
+        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); openGroup(group); }}>分析</Button>
+      ),
+    },
+  ];
+
+  const runColumns: SpecColumn<SourceRun>[] = [
+    {
+      key: "source",
+      title: "抽取源 / topic",
+      render: (_value, run) => (
+        <>
+          <div className="text-[11.5px] text-ink-soft">{run.sourceName}</div>
+          <div className="max-w-[210px] truncate font-mono text-[10px] text-muted">{run.topic}</div>
+        </>
+      ),
+    },
+    { key: "status", title: "状态", render: (_value, run) => <RunStatusBadge status={run.status} /> },
+    {
+      key: "time",
+      title: "开始 / 耗时",
+      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
+      render: (_value, run) => (<>{formatCompact(run.startedMs)}<div>{formatDuration(run.durationMs)}</div></>),
+    },
+    {
+      key: "rows",
+      title: "读取 / 推进",
+      align: "right",
+      className: "font-mono",
+      render: (_value, run) => <>{count(run.rowsFetched)} / {count(run.rowsAdvanced)}</>,
+    },
+    {
+      key: "verdicts",
+      title: "成功 / 跳过 / 失败 / 重试",
+      align: "right",
+      className: "font-mono text-[11px]",
+      render: (_value, run) => (
+        <>
+          <span className="text-success">{count(run.successCount)}</span> / {count(run.skipCount)} / <span className="text-danger">{count(run.fatalCount)}</span> / <span className="text-warn">{count(run.retriableCount)}</span>
+        </>
+      ),
+    },
+    {
+      key: "error",
+      title: "错误",
+      render: (_value, run) => (
+        <div className="max-w-[280px] truncate text-[11px] text-danger" title={run.errorDetail ?? ""}>{run.errorCode || run.errorDetail || "—"}</div>
+      ),
+    },
+    {
+      key: "actions",
+      title: "",
+      width: 86,
+      render: (_value, run) => (
+        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); setSelectedRun(run); }}>详情</Button>
+      ),
+    },
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
       <div className="shrink-0">
@@ -359,50 +494,58 @@ export function ErrorAnalysisPage() {
           </div>
 
           {mode === "groups" ? (
-            <TableShell pageKey="error-groups" minWidth={1080} onRefresh={() => void groupsQuery.refetch()} refreshing={groupsQuery.isFetching}
-              columns={[{ key: "priority", label: "问题" }, { key: "scope", label: "来源" }, { key: "stage", label: "阶段" }, { key: "impact", label: "影响" }, { key: "recovery", label: "恢复" }, { key: "last", label: "最近发生" }, { key: "evidence", label: "证据" }, { key: "detail", label: "" }]}>
-              <thead><tr>
-                <Th>问题 / 错误码</Th><Th>任务 / 来源</Th><Th>阶段</Th><Th align="right">事件 / 实例</Th><Th>恢复状态</Th><Th>最近发生</Th><Th>证据</Th><Th stickyRight className="w-[86px]">详情</Th>
-              </tr></thead>
-              <tbody>
-                {invalidFilterError || loading || error || groups.length === 0 ? (
-                  <tr><td colSpan={9}>{invalidFilterError ? <PanelState title="筛选条件无效" description={invalidFilterError} /> : loading ? <LoadingRows /> : error ? <PanelState title="错误分析加载失败" description={(error as Error).message} action={<Button size="sm" onClick={() => void refetch()}>重试</Button>} /> : <EmptyQueue filtered={activeFilters > 0} />}</td></tr>
-                ) : groups.map((group) => (
-                  <tr key={group.id} className={cn("cursor-pointer hover:bg-sunken/50", params.selected === group.id && "bg-accent-soft/40")} onClick={() => openGroup(group)}>
-                    <Td><div className="max-w-[310px]"><div className="flex items-center gap-1.5"><span className="font-mono text-[11.5px] font-medium text-ink">{group.code}</span>{group.scope === "extract" && <Badge tone="violet">抽取</Badge>}</div><div className="mt-0.5 truncate text-[10.5px] text-muted" title={group.lastDetail ?? group.normalizedReason ?? ""}>{group.lastDetail || group.normalizedReason || familyLabel(group.errorFamily)}</div></div></Td>
-                    <Td><div className="max-w-[170px] truncate text-[11.5px]" title={group.taskName ?? group.sourceName ?? ""}>{group.taskName || group.sourceName || "未知来源"}</div><div className="max-w-[170px] truncate font-mono text-[10px] text-muted" title={group.topic ?? ""}>{group.topic || "—"}</div></Td>
-                    <Td><StageTag stage={group.stage} /><div className="mt-0.5 text-[10px] text-muted">{familyLabel(group.errorFamily)}</div></Td>
-                    <Td align="right" mono><span className="text-[12px] font-semibold text-ink">{count(group.eventCount)}</span><span className="mx-1 text-muted">/</span><span>{count(group.instanceCount)}</span></Td>
-                    <Td><RecoveryBadge state={group.scope === "extract" ? "not_applicable" : group.recoveryState} /><div className="mt-0.5 text-[10px] text-muted">{group.scope === "extract" ? "按抽取轮次核查" : `${count(group.unrecoveredCount)} 未恢复 · ${count(group.uncorrelatableCount) + count(group.unknownCount)} 无法关联`}</div></Td>
-                    <Td mono className="whitespace-nowrap text-[10.5px] text-muted">{formatCompact(group.lastSeenMs)}</Td>
-                    <Td>{group.evidenceComplete ? <Badge tone="success">完整</Badge> : <Badge tone="warn">有缺口</Badge>}</Td>
-                    <Td stickyRight><Button size="xs" variant="ghost" onClick={(e) => { e.stopPropagation(); openGroup(group); }}>分析</Button></Td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><TableFoot colSpan={8}><Pagination page={params.page} pages={pages} total={total} onPage={(page) => update({ page })} /></TableFoot></tfoot>
-            </TableShell>
+            invalidFilterError || error ? (
+              <div className="flex min-h-0 flex-1 items-center justify-center">
+                <PanelState
+                  title={invalidFilterError ? "筛选条件无效" : "错误分析加载失败"}
+                  description={invalidFilterError ?? (error as Error).message}
+                  action={invalidFilterError ? undefined : <Button size="sm" onClick={() => void refetch()}>重试</Button>}
+                />
+              </div>
+            ) : (
+              <SpecTable<ErrorGroup>
+                pageKey="error-groups"
+                minWidth={1080}
+                columns={groupColumns}
+                dataSource={groups}
+                rowKey="id"
+                loading={loading}
+                onReload={() => void groupsQuery.refetch()}
+                rowClassName={(group) => cn("cursor-pointer hover:bg-sunken/50", params.selected === group.id && "bg-accent-soft/40")}
+                onRow={(group) => ({ onClick: () => openGroup(group) })}
+                pagination={{ current: params.page, pageSize: PAGE_SIZE, total, onChange: (page) => update({ page }) }}
+                locale={{ emptyText: <EmptyQueue filtered={activeFilters > 0} /> }}
+              />
+            )
+          ) : invalidFilterError || error ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <PanelState
+                title={invalidFilterError ? "筛选条件无效" : "抽取运行加载失败"}
+                description={invalidFilterError ?? (error as Error).message}
+                action={invalidFilterError ? undefined : <Button size="sm" onClick={() => void refetch()}>重试</Button>}
+              />
+            </div>
           ) : (
-            <TableShell pageKey="source-runs" minWidth={980} onRefresh={() => void runsQuery.refetch()} refreshing={runsQuery.isFetching}
-              columns={[{ key: "source", label: "抽取源" }, { key: "status", label: "状态" }, { key: "time", label: "开始/耗时" }, { key: "rows", label: "读取/推进" }, { key: "verdicts", label: "成功/跳过/失败/重试" }, { key: "error", label: "错误" }, { key: "detail", label: "" }]}>
-              <thead><tr><Th>抽取源 / topic</Th><Th>状态</Th><Th>开始 / 耗时</Th><Th align="right">读取 / 推进</Th><Th align="right">成功 / 跳过 / 失败 / 重试</Th><Th>错误</Th><Th stickyRight className="w-[86px]">详情</Th></tr></thead>
-              <tbody>
-                {invalidFilterError || loading || error || runs.length === 0 ? (
-                  <tr><td colSpan={8}>{invalidFilterError ? <PanelState title="筛选条件无效" description={invalidFilterError} /> : loading ? <LoadingRows /> : error ? <PanelState title="抽取运行加载失败" description={(error as Error).message} action={<Button size="sm" onClick={() => void refetch()}>重试</Button>} /> : <PanelState title={runStatus || params.sourceId || params.startMs || params.endMs ? "没有符合筛选条件的抽取运行" : "没有抽取运行记录"} description={runStatus || params.sourceId || params.startMs || params.endMs ? "可清空筛选或扩大时间范围后重试。" : "手动执行一轮数据抽取后，这里会保留每轮取数、投递和水位结果。"} />}</td></tr>
-                ) : runs.map((run) => (
-                  <tr key={run.id} className="cursor-pointer hover:bg-sunken/50" onClick={() => setSelectedRun(run)}>
-                    <Td><div className="text-[11.5px] text-ink-soft">{run.sourceName}</div><div className="max-w-[210px] truncate font-mono text-[10px] text-muted">{run.topic}</div></Td>
-                    <Td><RunStatusBadge status={run.status} /></Td>
-                    <Td mono className="whitespace-nowrap text-[10.5px] text-muted">{formatCompact(run.startedMs)}<div>{formatDuration(run.durationMs)}</div></Td>
-                    <Td align="right" mono>{count(run.rowsFetched)} / {count(run.rowsAdvanced)}</Td>
-                    <Td align="right" mono className="text-[11px]"><span className="text-success">{count(run.successCount)}</span> / {count(run.skipCount)} / <span className="text-danger">{count(run.fatalCount)}</span> / <span className="text-warn">{count(run.retriableCount)}</span></Td>
-                    <Td><div className="max-w-[280px] truncate text-[11px] text-danger" title={run.errorDetail ?? ""}>{run.errorCode || run.errorDetail || "—"}</div></Td>
-                    <Td stickyRight><Button size="xs" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }}>详情</Button></Td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><TableFoot colSpan={7}><Pagination page={runPage} pages={runPages} total={runTotal} onPage={(page) => update({ runPage: page })} /></TableFoot></tfoot>
-            </TableShell>
+            <SpecTable<SourceRun>
+              pageKey="source-runs"
+              minWidth={980}
+              columns={runColumns}
+              dataSource={runs}
+              rowKey="id"
+              loading={loading}
+              onReload={() => void runsQuery.refetch()}
+              rowClassName={() => "cursor-pointer hover:bg-sunken/50"}
+              onRow={(run) => ({ onClick: () => setSelectedRun(run) })}
+              pagination={{ current: runPage, pageSize: PAGE_SIZE, total: runTotal, onChange: (page) => update({ runPage: page }) }}
+              locale={{
+                emptyText: (
+                  <PanelState
+                    title={runStatus || params.sourceId || params.startMs || params.endMs ? "没有符合筛选条件的抽取运行" : "没有抽取运行记录"}
+                    description={runStatus || params.sourceId || params.startMs || params.endMs ? "可清空筛选或扩大时间范围后重试。" : "手动执行一轮数据抽取后，这里会保留每轮取数、投递和水位结果。"}
+                  />
+                ),
+              }}
+            />
           )}
         </Panel>
       </div>
@@ -482,14 +625,6 @@ function OverviewMetric({ label, value, hint, tone, onClick }: { label: string; 
 
 function ModeTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return <button type="button" onClick={onClick} className={cn("relative px-3 pb-2 pt-1 text-[12px]", active ? "font-medium text-accent after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "text-muted hover:text-ink")}>{children}</button>;
-}
-
-function Pagination({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (page: number) => void }) {
-  return <div className="flex w-full items-center justify-between text-[11px] text-muted"><span>第 {page} / {pages} 页 · 共 {total} 条</span><div className="flex items-center gap-1"><Button size="xs" variant="ghost" disabled={page <= 1} icon={<ChevronLeft className="size-3" />} onClick={() => onPage(Math.max(1, page - 1))}>上一页</Button><Button size="xs" variant="ghost" disabled={page >= pages} iconRight={<ChevronRight className="size-3" />} onClick={() => onPage(Math.min(pages, page + 1))}>下一页</Button></div></div>;
-}
-
-function LoadingRows() {
-  return <div className="space-y-2 p-3">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>;
 }
 
 function EmptyQueue({ filtered }: { filtered: boolean }) {
