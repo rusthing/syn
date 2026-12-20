@@ -10,11 +10,16 @@
 {"m":"GET","p":"/syn/error-group/page","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/error-group/{id}","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/error-group/{id}/instance/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-group/search/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-group/search/{id}/instance/page","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/error-instance/{id}","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/error-instance/{id}/event/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/error-instance/search/{id}/event/page","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/delivery/log/{id}","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/source-run/page","a":"authz","g":"004003001"}
+{"m":"GET","p":"/syn/source-run/search/page","a":"authz","g":"004003001"}
 {"m":"GET","p":"/syn/idem/page","a":"authz","g":"004003002"}
+{"m":"GET","p":"/syn/idem/search/page","a":"authz","g":"004003002"}
 {"m":"GET","p":"/syn/overview","a":"authz","g":"004002003"}
 {"m":"GET","p":"/syn/panel/export","a":"authz","g":"004004001"}
 {"m":"GET","p":"/syn/registry/services","a":"authz","g":"004002003"}
@@ -39,4 +44,5 @@
 {"m":"PUT","p":"/syn/source/{id}/enabled","a":"authz","g":"004001002"}
 {"m":"PUT","p":"/syn/task/{id}","a":"authz","g":"004001001"}
 {"m":"PUT","p":"/syn/task/{id}/enabled","a":"authz","g":"004001001"}
+{"m":"GET","p":"/syn/task/search/page","a":"authz","g":"004001001"}
 {"m":"GET","p":"/syn/openapi.json","a":"authn"}
