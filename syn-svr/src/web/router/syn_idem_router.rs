@@ -6,5 +6,6 @@ use robotech::macros::router;
 
 #[router(routes [
     ("/syn/idem/page", get(page)),
+    ("/syn/idem/search/page", get(search_page)),
 ])]
 struct SynIdemRouter;

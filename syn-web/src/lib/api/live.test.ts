@@ -78,7 +78,7 @@ const taskVo = {
 describe("liveTasks", () => {
   it("PageRx → Page：total 去字符串，审计列回 snake_case，排序列以 VO 为准", async () => {
     stubFetch({ pageNum: "1", total: "7", list: [taskVo] });
-    const page = await liveTasks.page({ pageNum: 2, enabled: false });
+    const page = await liveTasks.page({ _page: 2, enabled: false });
 
     expect(page.total).toBe(7);
     expect(page.list).toHaveLength(1);
@@ -102,10 +102,14 @@ describe("liveTasks", () => {
     });
   });
 
-  it("query 原样透传 camelCase（pageNum / enabled=false 不能被当成空值丢掉）", async () => {
+  it("列表走 search/page（列筛选只有它认），分页用 `_page` / `_size`", async () => {
     const urls = stubFetch({ total: "0", list: [] });
-    await liveTasks.page({ pageNum: 2, pageSize: 20, enabled: false, keyword: "人" });
-    expect(urls[0]).toContain("pageNum=2");
+    await liveTasks.page({ _page: 2, _size: 20, enabled: false, _keyword: "人" });
+    expect(urls[0]).toContain("/syn/task/search/page");
+    expect(urls[0]).toContain("_page=2");
+    expect(urls[0]).toContain("_size=20");
+    expect(urls[0]).toContain("_keyword=");
+    // 列筛选的等值参数原样透传，`false` 不能被当成空值丢掉
     expect(urls[0]).toContain("enabled=false");
   });
 

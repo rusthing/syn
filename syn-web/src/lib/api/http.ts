@@ -8,6 +8,7 @@
  * 把它们塞进同一个解析器，出错时永远说不清是谁的问题。
  */
 
+import type { QueryScalar, QueryValue } from "../api-types";
 import { authHeaders, handleUnauthorized } from "../auth-core";
 import type { SyncReply } from "./types";
 
@@ -73,8 +74,6 @@ export function describeApiError(
   return `${RESULT_PREFIX[result ?? 0] ?? ""}${text}`;
 }
 
-type QueryValue = string | number | boolean | null | undefined;
-
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Record<string, QueryValue>;
@@ -87,9 +86,14 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   const url = `${API_BASE}${path}`;
   if (!query) return url;
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null || value === "") continue;
-    params.set(key, String(value));
+  const push = (key: string, value: QueryScalar) => {
+    if (value === undefined || value === null || value === "") return;
+    params.append(key, String(value));
+  };
+  for (const [key, value] of Object.entries(query) as [string, QueryValue][]) {
+    // 数组按同名参数重复展开（`?ids=a&ids=b`），与 Bean Searcher 的多值条件对齐
+    if (Array.isArray(value)) value.forEach((item) => push(key, item as QueryScalar));
+    else push(key, value);
   }
   const qs = params.toString();
   return qs ? `${url}?${qs}` : url;

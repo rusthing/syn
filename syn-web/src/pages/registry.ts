@@ -22,7 +22,12 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   topology: TopologyPage,
 };
 
-/** 有唯一资源查询的页面启用界面兜底；聚合/专用页使用显式例外。 */
+/**
+ * 有唯一资源查询的页面启用界面兜底；聚合/专用页使用显式例外。
+ *
+ * 这里登记的是「这一页依赖哪个资源查询权限」，不是页面实际请求的 URL：列表请求已统一走
+ * `/search/page`（`page` 只剩老调用方在用），两处都是同一资源的查询权限，不必跟着改 URN。
+ */
 export const PAGE_PERMS: Record<string, string> = {
   tasks: "GET:/syn/task/page",
   sources: "GET:/syn/source/page",

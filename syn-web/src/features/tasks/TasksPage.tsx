@@ -3,66 +3,66 @@ import { useNavigate } from "react-router-dom";
 import { FlaskConical, Pencil, Plus, Search, Trash2, Workflow } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { Input, Select } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
 import { PanelState } from "@/components/ui/Panel";
 import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { SpecTable, type SpecColumn } from "@/components/SpecTable";
+import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/syn-utils";
 import { formatRelative } from "@/lib/time";
+import type { TaskQuery } from "@/lib/api";
 import type { SyncTask } from "@/lib/api/types";
 import { countRules, verdictRules } from "@/lib/spec/rules";
-import { useTaskMutations, useTasksPage } from "@/hooks/use-tasks";
+import { useAllTasks, useTaskMutations, useTasksPage } from "@/hooks/use-tasks";
 import { useDebounced } from "@/hooks/use-debounce";
-import { sortRows } from "@/lib/sort-rows";
 import { TaskEditorDrawer } from "./TaskEditorDrawer";
 
-/** 本地排序：SpecTable 的排序字段与页面 sort.key 一一对应 */
+/**
+ * 排序与列筛选共用的字段口径：列 dataIndex → 实体列名。
+ *
+ * `hits` / `fail` / `last` 不在这里 —— 它们是 `stats` 派生的计算列，`syn_task` 没有
+ * 对应列，服务端排不了也筛不了。给它们留一个「排序箭头」只能按当前页重排，
+ * `total` 与翻页都会跟着错。
+ */
 const SORT_FIELDS: Record<string, string> = {
   name: "name",
   topic: "topic",
-  order: "order",
-  hits: "hits",
-  fail: "fail",
-  last: "last",
+  order: "sort_order",
   enabled: "enabled",
 };
 
+/** 一页 25 行，切片在服务端 —— 页面不再「一次取满再本地排」 */
+const PAGE_SIZE = 25;
+
 export function TasksPage() {
   const [keyword, setKeyword] = useState("");
-  const [topic, setTopic] = useState("");
-  const [enabled, setEnabled] = useState<"all" | "on" | "off">("all");
+  const [page, setPage] = useState(1);
+  const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   const [editing, setEditing] = useState<SyncTask | null>(null);
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<SyncTask | null>(null);
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
 
-  /** 任务列表一次取满（pageSize 100），排序走本地 */
   const debounced = useDebounced(keyword, 250);
   const navigate = useNavigate();
   const toast = useToast();
   const { toggle, remove } = useTaskMutations();
 
-  const query = useMemo(
-    () => ({
-      keyword: debounced.trim() || undefined,
-      topic: topic || undefined,
-      enabled: enabled === "all" ? undefined : enabled === "on",
-      pageNum: 1,
-      pageSize: 100,
-    }),
-    [debounced, topic, enabled],
-  );
-
-  const { data, isLoading, error, refetch } = useTasksPage(query);
-
+  /**
+   * 全量任务，只给「统计卡」和 topic 候选这类要一次看全的地方用。
+   *
+   * 任务是人维护的配置（通常不到一百个），这份全量不是列表数据源：列表一律走
+   * `search/page` 分页，翻页、排序、列筛选都由后端算。
+   */
+  const { data: allTasks } = useAllTasks();
   const topics = useMemo(() => {
-    const set = new Set((data?.list ?? []).map((t) => t.topic));
+    const set = new Set((allTasks ?? []).map((t) => t.topic));
     return [...set].sort();
-  }, [data]);
+  }, [allTasks]);
 
   /** 排序后的行：命中/失败率/最近命中这些是从 stats 里算的，取值要绕一层 */
   const columns: SpecColumn<SyncTask>[] = [
@@ -72,6 +72,7 @@ export function TasksPage() {
       width: 240,
       sortable: true,
       fixed: "left",
+      filter: { required: true, placeholder: "任务名称" },
       render: (_value, task) => (
         <button
           type="button"
@@ -93,6 +94,11 @@ export function TasksPage() {
       dataIndex: "topic",
       width: 150,
       sortable: true,
+      // topic 是重复度很高的字符串列：按枚举给多选，比让人手打前缀好用
+      filter: {
+        required: true,
+        options: topics.map((item) => ({ value: item, label: item })),
+      },
       render: (value) => <span className="font-mono text-[11px]">{String(value ?? "")}</span>,
     },
     {
@@ -101,6 +107,7 @@ export function TasksPage() {
       width: 62,
       align: "center",
       sortable: true,
+      filter: { type: "number", required: true },
       render: (_value, task) => <span className="font-mono">{task.sort_order}</span>,
     },
     {
@@ -125,7 +132,6 @@ export function TasksPage() {
       dataIndex: "hits",
       width: 92,
       align: "right",
-      sortable: true,
       render: (_value, task) => <span className="font-mono">{task.stats.total.toLocaleString()}</span>,
     },
     {
@@ -133,7 +139,6 @@ export function TasksPage() {
       dataIndex: "fail",
       width: 78,
       align: "right",
-      sortable: true,
       render: (_value, task) => {
         if (task.stats.total === 0) return <span className="text-[11px] text-muted">—</span>;
         const bad = task.stats.fatal + task.stats.retriable;
@@ -154,7 +159,6 @@ export function TasksPage() {
       title: "最近命中",
       dataIndex: "last",
       width: 86,
-      sortable: true,
       render: (_value, task) => (
         <span className="text-[11.5px] text-muted">
           {task.stats.last_hit_ms ? formatRelative(task.stats.last_hit_ms) : "—"}
@@ -166,6 +170,7 @@ export function TasksPage() {
       dataIndex: "enabled",
       width: 76,
       align: "center",
+      filter: { type: "boolean", required: true },
       render: (_value, task) => (
         <Switch
           checked={task.enabled}
@@ -210,26 +215,25 @@ export function TasksPage() {
     },
   ];
 
-  const rows = useMemo<SyncTask[]>(
-    () =>
-      sortRows<SyncTask>(data?.list ?? [], sort, (key: string, row: SyncTask) => {
-        if (key === "order") return row.sort_order ?? null;
-        if (key === "hits") return row.stats.total;
-        if (key === "fail") return row.stats.total ? (row.stats.fatal + row.stats.retriable) / row.stats.total : null;
-        if (key === "last") return row.stats.last_hit_ms ?? null;
-        if (key === "enabled") return row.enabled;
-        return (row as unknown as Record<string, unknown>)[key] ?? null;
-      }),
-    [data, sort],
-  );
+  // 列筛选与关键字随分页请求一起发给后端：`total` 是筛选后的总数，翻页才有意义。
+  const query: TaskQuery = {
+    _page: page,
+    _size: PAGE_SIZE,
+    _keyword: debounced.trim() || undefined,
+    _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
+    ...specColumnFilterParams(columns, columnFilters, SORT_FIELDS),
+  };
+
+  const { data, isLoading, error, refetch } = useTasksPage(query);
+  const rows = data?.list ?? [];
 
   const stats = useMemo(() => {
-    const list = data?.list ?? [];
+    const list = allTasks ?? [];
     const on = list.filter((t) => t.enabled);
     const failing = list.filter((t) => t.enabled && t.stats.fatal + t.stats.retriable > t.stats.total * 0.01);
     const hit = list.reduce((acc, t) => acc + t.stats.total, 0);
     return { total: list.length, on: on.length, failing: failing.length, hit };
-  }, [data]);
+  }, [allTasks]);
 
   return (
     <>
@@ -292,37 +296,11 @@ export function TasksPage() {
               value={keyword}
               placeholder="搜名称 / topic"
               className="h-8 w-[240px] pl-8 text-[12.5px]"
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                setKeyword(e.target.value);
+                setPage(1);
+              }}
             />
-          </div>
-          <Select value={topic} onChange={(e) => setTopic(e.target.value)} className="h-8 w-[190px] text-[12px]">
-            <option value="">全部 topic</option>
-            {topics.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-          <div className="flex items-center gap-1">
-            {[
-              { key: "all", label: "全部" },
-              { key: "on", label: "启用" },
-              { key: "off", label: "停用" },
-            ].map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setEnabled(item.key as typeof enabled)}
-                className={cn(
-                  "h-8 rounded-md border px-2.5 text-[12px] transition-colors",
-                  enabled === item.key
-                    ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                    : "border-line bg-surface text-ink-soft hover:bg-sunken",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -348,8 +326,22 @@ export function TasksPage() {
           dataSource={rows}
           loading={isLoading}
           sort={sort ? { field: sort.key, dir: sort.dir } : null}
-          onSortChange={(next) => setSort(next ? { key: next.field, dir: next.dir } : null)}
+          onSortChange={(next) => {
+            setPage(1);
+            setSort(next ? { key: next.field, dir: next.dir } : null);
+          }}
           sortFields={SORT_FIELDS}
+          columnFilters={columnFilters}
+          onColumnFiltersChange={(next) => {
+            setPage(1);
+            setColumnFilters(next);
+          }}
+          pagination={{
+            current: page,
+            pageSize: PAGE_SIZE,
+            total: data?.total ?? 0,
+            onChange: (next) => setPage(next),
+          }}
           locale={{ emptyText: "没有符合条件的任务。换个筛选，或新建一个。" }}
         />
       </div>

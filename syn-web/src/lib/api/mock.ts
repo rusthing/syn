@@ -8,6 +8,7 @@
  * 已经保存到库里。
  */
 
+import type { PageQuery } from "../api-types";
 import type {
   CanvasNodePos,
   DatasourceInfo,
@@ -619,29 +620,45 @@ export async function overview(query: { window?: string } = {}): Promise<Overvie
 
 /* ------------------------------- 查询 API ------------------------------- */
 
-export interface TaskQuery {
-  keyword?: string;
-  topic?: string;
-  enabled?: boolean;
-  pageNum?: number;
-  pageSize?: number;
-}
-
 function paginate<T>(items: T[], pageNum = 1, pageSize = 20): Page<T> {
   const start = (pageNum - 1) * pageSize;
   return { total: items.length, list: items.slice(start, start + pageSize) };
 }
 
+/** 演示模式也按真机的分页参数取页（`_page` / `_size`），免得上线才发现对不上。 */
+function paginateQuery<T>(items: T[], query: PageQuery): Page<T> {
+  const pageNum = Number(query._page ?? 1) || 1;
+  const pageSize = Number(query._size ?? 20) || 20;
+  return paginate(items, pageNum, pageSize);
+}
+
+/** 演示模式的跨列关键字（真机参数 `_keyword`）。 */
+function queryKeyword(query: PageQuery): string {
+  const raw = query._keyword ?? query.keyword;
+  const text = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return text;
+}
+
+/** 取列筛选的等值参数，统一成字符串，便于和实体字段直接比。 */
+function queryEqual(query: PageQuery, field: string): string | undefined {
+  const raw = query[field];
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (Array.isArray(raw)) return raw.length === 1 ? String(raw[0]) : undefined;
+  return String(raw);
+}
+
 export const mockTasks = {
-  async page(query: TaskQuery = {}): Promise<Page<SyncTask>> {
-    const keyword = query.keyword?.trim().toLowerCase();
+  async page(query: PageQuery = {}): Promise<Page<SyncTask>> {
+    const keyword = queryKeyword(query);
+    const topic = queryEqual(query, "topic");
+    const enabled = queryEqual(query, "enabled");
     const list = TASKS.filter((t) => {
-      if (query.topic && t.topic !== query.topic) return false;
-      if (query.enabled !== undefined && t.enabled !== query.enabled) return false;
+      if (topic && t.topic !== topic) return false;
+      if (enabled !== undefined && String(t.enabled) !== enabled) return false;
       if (!keyword) return true;
       return t.name.toLowerCase().includes(keyword) || t.topic.toLowerCase().includes(keyword);
     });
-    return paginate(list, query.pageNum, query.pageSize);
+    return paginateQuery(list, query);
   },
 
   async list(): Promise<SyncTask[]> {
@@ -1024,15 +1041,15 @@ export const mockDeliveries = {
 };
 
 export const mockIdem = {
-  async page(query: { keyword?: string; pageNum?: number; pageSize?: number } = {}): Promise<Page<IdemRecord>> {
-    const keyword = query.keyword?.trim().toLowerCase();
+  async page(query: PageQuery = {}): Promise<Page<IdemRecord>> {
+    const keyword = queryKeyword(query);
     const list = IDEM.filter(
       (r) =>
         !keyword ||
         r.idem_key.toLowerCase().includes(keyword) ||
         r.task_name.toLowerCase().includes(keyword),
     );
-    return paginate(list, query.pageNum, query.pageSize);
+    return paginateQuery(list, query);
   },
 };
 

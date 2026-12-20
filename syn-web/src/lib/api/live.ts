@@ -20,6 +20,7 @@
  * 网关前缀没配对，由 `ApiError.isMissing` 给出明确提示。
  */
 
+import type { PageQuery } from "../api-types";
 import { request } from "./http";
 import type {
   CanvasNodeKind,
@@ -456,19 +457,21 @@ function toOverview(v: WireOverview): Overview {
 
 /* -------------------------------- 接口 -------------------------------- */
 
-export interface TaskQuery {
+/**
+ * 任务列表查询。
+ *
+ * 分页与筛选一律 Bean Searcher 口径：`_page` / `_size` / `_keyword` / `_orderBy`，
+ * 列筛选直接拼 `字段-op` / `字段-0…`（`specColumnFilterParams` 的产物）。
+ * 打的是 `/syn/task/search/page` —— 只有它认运算符，`/syn/task/page` 会静默丢掉列条件。
+ */
+export type TaskQuery = PageQuery & {
+  /** 演示模式的本地关键字；真机走 `_keyword` */
   keyword?: string;
-  topic?: string;
-  enabled?: boolean;
-  pageNum?: number;
-  pageSize?: number;
-  /** 排序，`列名:asc|desc`；缺省按 sort_order,id */
-  _orderBy?: string;
-}
+};
 
 export const liveTasks = {
   page: (query: TaskQuery = {}): Promise<Page<SyncTask>> =>
-    request<WirePage<WireTask>>("/syn/task/page", { query: { ...query } }).then((p) =>
+    request<WirePage<WireTask>>("/syn/task/search/page", { query: { ...query } }).then((p) =>
       toPage(p, toTask),
     ),
 
@@ -698,10 +701,8 @@ export const liveDeliveries = {
 };
 
 export const liveIdem = {
-  page: (query: { keyword?: string; pageNum?: number; pageSize?: number; _orderBy?: string } = {}): Promise<
-    Page<IdemRecord>
-  > =>
-    request<WirePage<WireIdem>>("/syn/idem/page", { query: { ...query } }).then((p) =>
+  page: (query: PageQuery = {}): Promise<Page<IdemRecord>> =>
+    request<WirePage<WireIdem>>("/syn/idem/search/page", { query: { ...query } }).then((p) =>
       toPage(p, toIdem),
     ),
 };

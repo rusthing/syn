@@ -18,6 +18,7 @@
 //!
 //! 启停**不**产生新版本：开关不是规则，给每次点击都记一版只会把历史淹掉。
 
+use robotech::dao::{SearchParams, build_search_condition};
 use sea_orm::{ColumnTrait, Condition, IntoActiveModel, TransactionTrait};
 use syn_api::{
     SpecIssue, SynTaskEnabledDto, SynTaskQueryDto, SynTaskSaveDto, SynTaskVo, TaskSpec,
@@ -65,6 +66,32 @@ impl SynTaskSvc {
             &dto.order_by(),
             U64(dto.page_num()),
             U64(dto.page_size()),
+            db.as_ref(),
+        )
+        .await?;
+        Ok((
+            page_num,
+            total,
+            list.into_iter().map(SynTaskVo::from).collect(),
+        ))
+    }
+
+    /// # 通用检索分页
+    ///
+    /// 与框架 `/{crud}/search/page` 同口径：列条件（`字段-op` / `字段-0…`）、`_keyword`
+    /// （命中 `like_columns`）、`_orderBy`、`_page`、`_size` 全部由 [`SearchParams`] 解析，
+    /// 前端表格的列筛选参数可以直接下发。
+    pub async fn search_page(
+        params: SearchParams,
+    ) -> Result<(U64, U64, Vec<SynTaskVo>), SvcError> {
+        let db = get_db_conn()?;
+        let cond = build_search_condition(&params, SynTaskDao::LIKE_COLUMNS);
+        let order_by = params.to_query_map().get("_orderBy").cloned();
+        let (page_num, total, list) = SynTaskDao::page_by_condition::<_, Model>(
+            cond,
+            &order_by,
+            params.page(),
+            params.size(),
             db.as_ref(),
         )
         .await?;

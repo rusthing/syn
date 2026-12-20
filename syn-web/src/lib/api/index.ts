@@ -7,6 +7,7 @@
  * 用户可在侧栏手动切换，选择存 localStorage，优先级最高。
  */
 
+import type { PageQuery } from "../api-types";
 import { API_BASE, HAS_API, syncRecord } from "./http";
 import {
   liveDatasources,
@@ -19,6 +20,8 @@ import {
   liveCanvas,
   livePanel,
 } from "./live";
+import type { TaskQuery } from "./live";
+export type { TaskQuery };
 import {
   mockCanvas,
   mockDatasources,
@@ -96,15 +99,6 @@ export function endpointLabel(): string {
 
 const isMock = () => getDataMode() === "mock";
 
-export interface TaskQuery {
-  keyword?: string;
-  topic?: string;
-  enabled?: boolean;
-  pageNum?: number;
-  pageSize?: number;
-  /** 排序，`列名:asc|desc` */
-  _orderBy?: string;
-}
 
 export const tasks = {
   page: (query: TaskQuery = {}): Promise<Page<SyncTask>> =>
@@ -192,9 +186,8 @@ export const deliveries = {
 };
 
 export const idem = {
-  page: (
-    query: { keyword?: string; pageNum?: number; pageSize?: number; _orderBy?: string } = {},
-  ): Promise<Page<IdemRecord>> => (isMock() ? mockIdem.page(query) : liveIdem.page(query)),
+  page: (query: PageQuery = {}): Promise<Page<IdemRecord>> =>
+    isMock() ? mockIdem.page(query) : liveIdem.page(query),
 };
 
 export const overview = {

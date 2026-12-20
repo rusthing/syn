@@ -9,6 +9,7 @@ use robotech::macros::router;
 #[router(routes [
     ("/syn/task/list", get(list)),
     ("/syn/task/page", get(page)),
+    ("/syn/task/search/page", get(search_page)),
     ("/syn/task", post(create)),
     ("/syn/task/{id}", put(modify)),
     ("/syn/task/{id}/enabled", put(enabled)),

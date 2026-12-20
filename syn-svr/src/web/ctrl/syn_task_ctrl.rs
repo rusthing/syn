@@ -8,13 +8,30 @@ use axum::Json;
 use axum::debug_handler;
 use axum::extract::{Path, Query};
 use axum::http::HeaderMap;
+use std::collections::HashMap;
 use robotech::api::{PageRx, Ro, U64};
+use robotech::dao::SearchParams;
 use robotech::macros::log_call;
 use robotech::web::CtrlError;
 use syn_api::{SynTaskEnabledDto, SynTaskQueryDto, SynTaskSaveDto, SynTaskVo};
 
 use super::common::*;
 use crate::svc::SynTaskSvc;
+
+/// # 通用检索分页
+///
+/// 列筛选 / `_keyword` / `_orderBy` / `_page` / `_size` 一律由 `SearchParams` 解析，
+/// 与框架 `/{crud}/search/page` 口径一致。
+#[utoipa::path(get, path = "/syn/task/search/page", responses((status = OK, body = Ro<PageRx<SynTaskVo>>)))]
+#[debug_handler]
+#[log_call]
+pub async fn search_page(
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<Ro<PageRx<SynTaskVo>>>, CtrlError> {
+    let params = SearchParams::from_query(&query);
+    let (page_num, total, list) = SynTaskSvc::search_page(params).await?;
+    Ok(ok_page("查询同步任务成功", page_num, total, list))
+}
 
 #[utoipa::path(get, path = "/syn/task/list", responses((status = OK, body = Ro<Vec<SynTaskVo>>)))]
 #[debug_handler]

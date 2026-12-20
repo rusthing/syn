@@ -8,6 +8,7 @@
 //! 冗余进去就得跟着改。
 
 use robotech::api::U64;
+use robotech::dao::{SearchParams, build_search_condition};
 use robotech::db::get_db_conn;
 use robotech::svc::SvcError;
 use sea_orm::{ColumnTrait, Condition, ConnectionTrait};
@@ -73,6 +74,83 @@ impl SynIdemSvc {
             .collect();
         Ok((page_num, total, list))
     }
+
+    /// # 通用检索分页
+    ///
+    /// 列条件、`_keyword`、`_orderBy`、`_page`、`_size` 由 [`SearchParams`] 解析，与框架
+    /// `/{crud}/search/page` 同口径；`task_name` 跨表按名称筛，仍按业务参数处理。
+    pub async fn search_page(
+        params: SearchParams,
+    ) -> Result<(U64, U64, Vec<SynIdemVo>), SvcError> {
+        let db = get_db_conn()?;
+        let raw = params.to_query_map();
+        let mut cond = build_search_condition(&params, SynIdemDao::LIKE_COLUMNS);
+        // 任务名不在台账表里，只能先按名称查任务、再按 `task_id IN` 收窄范围。
+        // 条件形状与 `search/page` 一致（`task_name-v0` + `task_name-op=ct`），
+        // 列筛选与 `_keyword` 走的都是这一条。
+        if let Some(task_cond) = task_name_condition(&raw) {
+            let tasks = SynTaskDao::list_by_condition::<_, TaskModel>(
+                Condition::all().add(task_cond),
+                &None,
+                db.as_ref(),
+            )
+            .await?;
+            let ids: Vec<i64> = tasks.into_iter().map(|model| model.id).collect();
+            // 没这个任务时传空集合而不是跳过条件：`IN ()` 查不到数据，才是「筛了但没结果」
+            cond = cond.add(IdemColumn::TaskId.is_in(ids));
+        }
+        let order_by = raw.get("_orderBy").cloned();
+        let (page_num, total, rows) = SynIdemDao::page_by_condition::<_, IdemModel>(
+            cond,
+            &order_by,
+            params.page(),
+            params.size(),
+            db.as_ref(),
+        )
+        .await?;
+        let names = task_names(&rows, db.as_ref()).await?;
+        let list = rows
+            .into_iter()
+            .map(|row| {
+                let task_name = names.get(&row.task_id).cloned().unwrap_or_default();
+                SynIdemVo {
+                    id: U64::from(row.id),
+                    task_name,
+                    idem_key: row.idem_key,
+                    verdict: syn_api::SyncVerdict::from_i16(row.verdict).unwrap_or_default(),
+                    code: row.code,
+                    create_ms: U64::from(row.create_ms),
+                    update_ms: U64::from(row.update_ms),
+                }
+            })
+            .collect();
+        Ok((page_num, total, list))
+    }
+}
+
+/// # 任务名条件
+///
+/// 台账表没有任务名列，任务名筛选要先落到 `syn_task` 上。这里只解析
+/// `task_name`（等值）/ `task_name-0` + `task_name-op`（`ct`/`sw`/`ew`），
+/// 其余运算符对跨表列没有意义，按包含处理。
+fn task_name_condition(raw: &HashMap<String, String>) -> Option<Condition> {
+    let (value, op) = match raw.get("task_name") {
+        Some(value) => (value, None),
+        None => (raw.get("task_name-0")?, raw.get("task_name-op").map(String::as_str)),
+    };
+    let value = value.trim().to_owned();
+    if value.is_empty() {
+        return None;
+    }
+    let expr = match op {
+        Some("sw") => TaskColumn::Name.starts_with(value),
+        Some("ew") => TaskColumn::Name.ends_with(value),
+        Some("eq") => TaskColumn::Name.eq(value),
+        Some("ey") => TaskColumn::Name.is_null(),
+        Some("ny") => TaskColumn::Name.is_not_null(),
+        _ => TaskColumn::Name.contains(value),
+    };
+    Some(Condition::all().add(expr))
 }
 
 /// # 批量取 `task_id → 任务名称`
