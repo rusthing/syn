@@ -18,7 +18,7 @@ import type { TaskQuery } from "@/lib/api";
 import type { SyncTask } from "@/lib/api/types";
 import { countRules, verdictRules } from "@/lib/spec/rules";
 import { useAllTasks, useTaskMutations, useTasksPage } from "@/hooks/use-tasks";
-import { useDebounced } from "@/hooks/use-debounce";
+import { useDebounced } from "@/lib/use-debounce";
 import { TaskEditorDrawer } from "./TaskEditorDrawer";
 
 /**

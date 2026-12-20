@@ -8,7 +8,7 @@ import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { formatCompact, formatRelative } from "@/lib/time";
 import { useIdem } from "@/hooks/use-idem";
-import { useDebounced } from "@/hooks/use-debounce";
+import { useDebounced } from "@/lib/use-debounce";
 import type { IdemRecord } from "@/lib/api/types";
 import { VerdictBadge } from "@/components/spec/badges";
 import { cn } from "@/lib/utils";

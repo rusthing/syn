@@ -12,7 +12,7 @@ import { formatCompact, formatDuration } from "@/lib/time";
 import type { Delivery, Verdict } from "@/lib/api/types";
 import { useDeliveries } from "@/hooks/use-deliveries";
 import { useAllTasks } from "@/hooks/use-tasks";
-import { useDebounced } from "@/hooks/use-debounce";
+import { useDebounced } from "@/lib/use-debounce";
 import { StageBadge, VerdictBadge } from "@/components/spec/badges";
 
 const VERDICT_FILTERS: Array<{ value: "" | Verdict; label: string }> = [

@@ -17,7 +17,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/time";
 import type { DatasourceInfo } from "@/lib/api/types";
 import { useDatasourceMutations, useDatasources } from "@/hooks/use-sources";
-import { sortRows, type SortState } from "@/lib/sort-rows";
+import { sortRows, type SortState } from "@/lib/table-sort";
 import { DatasourceEditorDrawer } from "./DatasourceEditorDrawer";
 
 /** 本地排序：SpecTable 的排序字段与页面 sort.key 一一对应 */
@@ -42,11 +42,11 @@ export function DatasourcesPage() {
   /** 数据源是全量列表（没有分页参数），排序在本地做 */
   const [sort, setSort] = useState<SortState | null>(null);
 
-  const list = sortRows<DatasourceInfo>(data ?? [], sort, (key, row) => {
-    if (key === "update_ms") return row.update_ms ?? null;
-    if (key === "maxConnections") return row.maxConnections;
-    if (key === "enabled") return row.enabled;
-    return (row as unknown as Record<string, unknown>)[key] ?? null;
+  const list = sortRows<DatasourceInfo>(data ?? [], sort, (field, row) => {
+    if (field === "update_ms") return row.update_ms ?? null;
+    if (field === "maxConnections") return row.maxConnections;
+    if (field === "enabled") return row.enabled;
+    return (row as unknown as Record<string, unknown>)[field] ?? null;
   });
   const columns: SpecColumn<DatasourceInfo>[] = [
     {
@@ -217,8 +217,8 @@ export function DatasourcesPage() {
         columns={columns}
         dataSource={list}
         loading={isLoading}
-        sort={sort ? { field: sort.key, dir: sort.dir } : null}
-        onSortChange={(next) => setSort(next ? { key: next.field, dir: next.dir } : null)}
+        sort={sort}
+        onSortChange={setSort}
         sortFields={SORT_FIELDS}
         locale={{ emptyText: "还没有数据源。点右上角「新增数据源」建一个。" }}
       />
