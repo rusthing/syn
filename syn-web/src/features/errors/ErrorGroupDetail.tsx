@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
+import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { Button } from "@/components/ui/Button";
 import { PanelState, Skeleton } from "@/components/ui/Panel";
 import { useErrorEvents, useErrorInstances } from "@/hooks/use-error-analysis";
@@ -14,6 +16,22 @@ import { EvidenceBlock, EvidenceFact, EvidenceFacts, EvidenceNotice, evidenceTex
 import { RecoveryBadge, familyLabel, recoveryHint, stageLabel } from "./ErrorBadges";
 
 const PAGE_SIZE = 20;
+
+/** 组内实例的排序键 → 后端白名单列名。 */
+const INSTANCE_SORT_FIELDS: Record<string, string> = {
+  record: "record_key",
+  failures: "failure_count",
+  last: "last_failure_ms",
+  state: "recovery_state",
+};
+
+/** 组内实例恢复状态没有 `mixed`（只存在于组聚合状态）。 */
+const INSTANCE_RECOVERY_OPTIONS = [
+  { value: "unrecovered", label: "未恢复" },
+  { value: "recovered", label: "已恢复" },
+  { value: "uncorrelatable", label: "无法自动关联" },
+  { value: "unknown", label: "历史证据不足" },
+];
 
 /** 问题组详情：先选受影响数据实例，再看该实例每次失败与恢复证据。 */
 export function ErrorGroupDetail({
@@ -28,17 +46,64 @@ export function ErrorGroupDetail({
   const [instancePage, setInstancePage] = useState(1);
   const [instance, setInstance] = useState<ErrorInstance | null>(null);
   const [eventPage, setEventPage] = useState(1);
+  /** 组内实例的列筛选：随分页请求下发，切换问题组时清空。 */
+  const [instanceFilters, setInstanceFilters] = useState<ColumnFilterValues>({});
+  const [instanceSort, setInstanceSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
 
   useEffect(() => {
     setInstancePage(1);
     setInstance(null);
     setEventPage(1);
+    setInstanceFilters({});
+    setInstanceSort(null);
   }, [group?.id]);
+
+  const instanceColumns: SpecColumn<ErrorInstance>[] = [
+    {
+      key: "record",
+      title: "记录 / 实例",
+      sortable: true,
+      filter: { field: "record_key", type: "text", placeholder: "记录键" },
+      render: (_value, item) => (
+        <span className="block min-w-0">
+          <span className="block truncate font-mono text-[11px] text-ink-soft" title={item.recordKey ?? item.instanceKey}>
+            {item.recordKey || item.instanceKey}
+          </span>
+          {!item.correlatable && <span className="mt-0.5 block text-[10px] text-warn">无可靠记录键</span>}
+        </span>
+      ),
+    },
+    {
+      key: "failures",
+      title: "组内失败",
+      align: "right",
+      className: "font-mono text-[11px]",
+      sortable: true,
+      filter: { field: "failure_count", type: "number", required: true, placeholder: "次数" },
+      render: (_value, item) => count(item.groupFailureCount ?? item.failureCount),
+    },
+    {
+      key: "last",
+      title: "最近失败",
+      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
+      sortable: true,
+      filter: { field: "last_failure_ms", type: "datetime", precision: "datetime", required: true },
+      render: (_value, item) => formatCompact(item.lastFailureMs),
+    },
+    {
+      key: "state",
+      title: "恢复状态",
+      sortable: true,
+      filter: { field: "recovery_state", type: "text", required: true, options: INSTANCE_RECOVERY_OPTIONS },
+      render: (_value, item) => <RecoveryBadge state={item.recoveryState} />,
+    },
+  ];
 
   const instancesQuery = useErrorInstances(group?.id, {
     pageNum: instancePage,
     pageSize: PAGE_SIZE,
-    _orderBy: "last_failure_ms:desc",
+    _orderBy: instanceSort ? `${INSTANCE_SORT_FIELDS[instanceSort.key]}:${instanceSort.dir}` : "last_failure_ms:desc",
+    ...specColumnFilterParams(instanceColumns, instanceFilters, INSTANCE_SORT_FIELDS),
   });
   const eventsQuery = useErrorEvents(instance?.id, {
     pageNum: eventPage,
@@ -50,7 +115,6 @@ export function ErrorGroupDetail({
 
   const instances = instancesQuery.data?.list ?? [];
   const instanceTotal = instancesQuery.data?.total ?? 0;
-  const instancePages = Math.max(1, Math.ceil(instanceTotal / PAGE_SIZE));
   const events = eventsQuery.data?.list ?? [];
   const task = tasks.find((item) => item.id === group?.taskId);
   const source = sources.find((item) => item.id === group?.sourceId);
@@ -118,47 +182,31 @@ export function ErrorGroupDetail({
             </div>
             {instancesQuery.isLoading ? (
               <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
-            ) : instancesQuery.error ? (
-              <PanelState title="受影响数据加载失败" description={(instancesQuery.error as Error).message} action={<Button size="sm" onClick={() => void instancesQuery.refetch()}>重试</Button>} />
-            ) : instances.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-[12px] text-muted">没有可关联的数据实例；历史失败可能缺少任务或记录键。</div>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-line">
-                {instances.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() => { setInstance(item); setEventPage(1); }}
-                    className={cn(
-                      "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-line/70 px-3 py-2.5 text-left last:border-b-0",
-                      instance?.id === item.id ? "bg-accent-soft/60" : "hover:bg-sunken/60",
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-mono text-[11px] text-ink-soft" title={item.recordKey ?? item.instanceKey}>
-                        {item.recordKey || item.instanceKey}
-                      </span>
-                      <span className="mt-0.5 block text-[10.5px] text-muted">
-                        {count(item.groupFailureCount ?? item.failureCount)} 次组内失败 · 最近 {formatCompact(item.lastFailureMs)}
-                        {!item.correlatable && " · 无可靠记录键"}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <RecoveryBadge state={item.recoveryState} />
-                      <ChevronRight className="size-3.5 text-muted" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {instanceTotal > PAGE_SIZE && (
-              <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
-                  <span>第 {instancePage} / {instancePages} 页 · 共 {instanceTotal} 个实例</span>
-                  <div className="flex gap-1">
-                    <Button size="xs" variant="ghost" disabled={instancePage <= 1} onClick={() => setInstancePage((p) => p - 1)}>上一页</Button>
-                    <Button size="xs" variant="ghost" disabled={instancePage >= instancePages} onClick={() => setInstancePage((p) => p + 1)}>下一页</Button>
-                  </div>
-              </div>
+              <SpecTable<ErrorInstance>
+                pageKey="error-group-instances"
+                minWidth={640}
+                columns={instanceColumns}
+                dataSource={instances}
+                rowKey="id"
+                loading={instancesQuery.isLoading}
+                onReload={() => void instancesQuery.refetch()}
+                rowClassName={(item) => cn(item.id === instance?.id && "bg-accent-soft/60")}
+                onRow={(item) => ({ onClick: () => { setInstance(item); setEventPage(1); } })}
+                sortFields={INSTANCE_SORT_FIELDS}
+                sort={instanceSort ? { field: instanceSort.key, dir: instanceSort.dir } : null}
+                onSortChange={(next) => {
+                  setInstancePage(1);
+                  setInstanceSort(next ? { key: next.field, dir: next.dir } : null);
+                }}
+                columnFilters={instanceFilters}
+                onColumnFiltersChange={(next) => {
+                  setInstancePage(1);
+                  setInstanceFilters(next);
+                }}
+                pagination={{ current: instancePage, pageSize: PAGE_SIZE, total: instanceTotal, onChange: setInstancePage }}
+                locale={{ emptyText: "没有可关联的数据实例；历史失败可能缺少任务或记录键。" }}
+              />
             )}
           </section>
 

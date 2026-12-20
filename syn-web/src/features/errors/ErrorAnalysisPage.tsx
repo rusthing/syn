@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { AlertTriangle, RefreshCw, RotateCcw, Search, ShieldQuestion, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { AlertTriangle, RefreshCw, RotateCcw, Search, ShieldQuestion } from "lucide-react";
 import { PageHeader } from "@/components/page";
-import { Button, Input, Select } from "@/components/ui/primitives";
+import { Button, Input } from "@/components/ui/primitives";
 import { Panel, PanelState } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
-import { SpecTable, type SpecColumn } from "@/components/SpecTable";
+import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { Badge } from "@/components/ui/Badge";
-import { useAllTasks } from "@/hooks/use-tasks";
-import { useSources } from "@/hooks/use-sources";
 import { useErrorGroups, useErrorOverview, useSourceRuns } from "@/hooks/use-error-analysis";
 import { useQuery } from "@tanstack/react-query";
 import { count, errorAnalysisApi, type ErrorEvent, type ErrorGroup, type SourceRun } from "@/lib/api/errors";
@@ -19,7 +18,6 @@ import { cn } from "@/lib/utils";
 import {
   type ErrorQueueParams,
   analysisRangeError,
-  coordinateError,
 
   shouldLoadGroupById,
   useErrorQueueUrl,
@@ -29,6 +27,24 @@ import { EventEvidenceDrawer, ErrorGroupDetail } from "./ErrorGroupDetail";
 import { EvidenceBlock, EvidenceFact, EvidenceFacts, EvidenceNotice } from "./ErrorEvidence";
 
 const PAGE_SIZE = 20;
+
+/**
+ * 排序字段映射：表头排序键 → 后端白名单列名。
+ * 后端对未知列直接报错，这里只登记白名单里真实存在的列。
+ */
+const GROUP_SORT_FIELDS: Record<string, string> = {
+  problem: "code",
+  stage: "stage",
+  counts: "event_count",
+  recovery: "recovery_state",
+  last: "last_seen_ms",
+};
+const RUN_SORT_FIELDS: Record<string, string> = {
+  source: "source_name",
+  status: "status",
+  time: "started_ms",
+  rows: "rows_fetched",
+};
 const FAMILY_OPTIONS = [
   "transport_timeout",
   "serialization_format",
@@ -42,6 +58,26 @@ const FAMILY_OPTIONS = [
   "legacy",
 ] as const;
 
+const FAMILY_FILTER_OPTIONS = FAMILY_OPTIONS.map((family) => ({ value: family, label: familyLabel(family) }));
+const STAGE_OPTIONS = ["extract", "mapping", "guard", "action", "transport", "verdict"].map((stage) => ({
+  value: stage,
+  label: stageLabel(stage),
+}));
+const RECOVERY_OPTIONS = [
+  { value: "unrecovered", label: "未恢复" },
+  { value: "recovered", label: "已恢复" },
+  { value: "uncorrelatable", label: "无法自动关联" },
+  { value: "unknown", label: "历史证据不足" },
+  { value: "mixed", label: "混合状态" },
+];
+const RUN_STATUS_OPTIONS = [
+  { value: "failed", label: "失败" },
+  { value: "stalled", label: "投递受阻" },
+  { value: "success", label: "成功" },
+  { value: "skipped", label: "跳过" },
+  { value: "concurrent", label: "并发拦截" },
+];
+
 function daysAgo(days: number): string {
   return String(Date.now() - days * 86_400_000);
 }
@@ -49,53 +85,236 @@ function daysAgo(days: number): string {
 export function ErrorAnalysisPage() {
   const { params, update } = useErrorQueueUrl();
   const [mode, setMode] = useState<"groups" | "runs">(params.tab === "runs" ? "runs" : "groups");
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<ErrorGroup | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<ErrorEvent | null>(null);
   const [selectedRun, setSelectedRun] = useState<SourceRun | null>(null);
-  const runPage = params.runPage;
-  const runStatus = params.runStatus ?? "";
-  const rangeError = analysisRangeError(params);
-  const invalidFilterError = rangeError ?? (mode === "groups" ? coordinateError(params) : null);
+  /** 表头列筛选：与分页、排序一起下发，页面不再对一页数据做本地过滤。 */
+  const [groupFilters, setGroupFilters] = useState<ColumnFilterValues>({});
+  const [runFilters, setRunFilters] = useState<ColumnFilterValues>({});
+  const [groupSort, setGroupSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [runSort, setRunSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [refreshingEvent, setRefreshingEvent] = useState(false);
+  const runPage = params.runPage;
+  const rangeError = analysisRangeError(params);
+  const invalidFilterError = rangeError;
 
-  const tasks = useAllTasks().data ?? [];
-  const sources = useSources().data ?? [];
   const overview = useErrorOverview();
 
   useEffect(() => setMode(params.tab === "runs" ? "runs" : "groups"), [params.tab]);
 
-  const query = useMemo(() => ({
-    taskId: params.taskId,
-    sourceId: params.sourceId,
-    scope: params.scope,
-    stage: params.stage,
-    code: params.code,
-    errorFamily: params.errorFamily,
-    verdict: params.verdict,
-    topic: params.topic,
-    recordKey: params.recordKey,
-    sourcePartition: params.sourcePartition ? Number(params.sourcePartition) : undefined,
-    sourceOffset: params.sourceOffset,
-    recoveryState: params.recovery,
+  const openGroup = (group: ErrorGroup) => {
+    setSelectedGroup(group);
+    update({ selected: group.id, tab: mode });
+  };
+
+  const closeGroup = () => {
+    setSelectedGroup(null);
+    update({ selected: undefined });
+  };
+
+  const openEvent = async (event: ErrorEvent) => {
+    // 列表中的事件通常已含全文；仍按 ID 拉取一次，避免旧接口/裁剪字段导致证据不全。
+    setSelectedEvent(event);
+    setRefreshingEvent(true);
+    try {
+      setSelectedEvent(await errorAnalysisApi.event(event.id));
+    } catch {
+      // 保留时间线已返回的内容，由详情标识可能不完整；不阻断排障。
+    } finally {
+      setRefreshingEvent(false);
+    }
+  };
+
+  const groupColumns: SpecColumn<ErrorGroup>[] = [
+    {
+      key: "problem",
+      title: "问题 / 错误码",
+      sortable: true,
+      filter: { field: "code", type: "text", required: true, placeholder: "错误码" },
+      render: (_value, group) => (
+        <div className="max-w-[310px]">
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[11.5px] font-medium text-ink">{group.code}</span>
+            {group.scope === "extract" && <Badge tone="violet">抽取</Badge>}
+          </div>
+          <div className="mt-0.5 truncate text-[10.5px] text-muted" title={group.lastDetail ?? group.normalizedReason ?? ""}>
+            {group.lastDetail || group.normalizedReason || familyLabel(group.errorFamily)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "task",
+      title: "任务",
+      filter: { field: "task_name", type: "text", placeholder: "任务名" },
+      render: (_value, group) => (
+        <div className="max-w-[170px] truncate text-[11.5px]" title={group.taskName ?? group.sourceName ?? ""}>{group.taskName || group.sourceName || "未知来源"}</div>
+      ),
+    },
+    {
+      key: "topic",
+      title: "Topic",
+      filter: { field: "topic", type: "text", placeholder: "topic" },
+      render: (_value, group) => (
+        <div className="max-w-[170px] truncate font-mono text-[10.5px] text-muted" title={group.topic ?? ""}>{group.topic || "—"}</div>
+      ),
+    },
+    {
+      key: "stage",
+      title: "阶段",
+      sortable: true,
+      filter: { field: "stage", type: "text", required: true, options: STAGE_OPTIONS },
+      render: (_value, group) => <StageTag stage={group.stage} />,
+    },
+    {
+      key: "family",
+      title: "错误族",
+      filter: { field: "error_family", type: "text", required: true, options: FAMILY_FILTER_OPTIONS },
+      render: (_value, group) => <span className="text-[10.5px] text-muted">{familyLabel(group.errorFamily)}</span>,
+    },
+    {
+      key: "counts",
+      title: "事件 / 实例",
+      align: "right",
+      className: "font-mono",
+      sortable: true,
+      filter: { field: "event_count", type: "number", required: true, placeholder: "事件数" },
+      render: (_value, group) => (
+        <>
+          <span className="text-[12px] font-semibold text-ink">{count(group.eventCount)}</span>
+          <span className="mx-1 text-muted">/</span>
+          <span>{count(group.instanceCount)}</span>
+        </>
+      ),
+    },
+    {
+      key: "recovery",
+      title: "恢复状态",
+      sortable: true,
+      filter: { field: "recovery_state", type: "text", required: true, options: RECOVERY_OPTIONS },
+      render: (_value, group) => (
+        <>
+          <RecoveryBadge state={group.scope === "extract" ? "not_applicable" : group.recoveryState} />
+          <div className="mt-0.5 text-[10px] text-muted">
+            {group.scope === "extract" ? "按抽取轮次核查" : `${count(group.unrecoveredCount)} 未恢复 · ${count(group.uncorrelatableCount) + count(group.unknownCount)} 无法关联`}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: "last",
+      title: "最近发生",
+      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
+      sortable: true,
+      filter: { field: "last_seen_ms", type: "datetime", precision: "datetime", required: true },
+      render: (_value, group) => formatCompact(group.lastSeenMs),
+    },
+    {
+      key: "evidence",
+      title: "证据",
+      filter: { field: "evidence_complete", type: "boolean", required: true },
+      render: (_value, group) => (group.evidenceComplete ? <Badge tone="success">完整</Badge> : <Badge tone="warn">有缺口</Badge>),
+    },
+    {
+      key: "actions",
+      title: "",
+      width: 86,
+      render: (_value, group) => (
+        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); openGroup(group); }}>分析</Button>
+      ),
+    },
+  ];
+
+  const runColumns: SpecColumn<SourceRun>[] = [
+    {
+      key: "source",
+      title: "抽取源",
+      sortable: true,
+      filter: { field: "source_name", type: "text", required: true, placeholder: "抽取源" },
+      render: (_value, run) => (
+        <div className="max-w-[180px] truncate text-[11.5px] text-ink-soft" title={run.sourceName}>{run.sourceName}</div>
+      ),
+    },
+    {
+      key: "topic",
+      title: "Topic",
+      filter: { field: "topic", type: "text", required: true, placeholder: "topic" },
+      render: (_value, run) => (
+        <div className="max-w-[210px] truncate font-mono text-[10px] text-muted" title={run.topic}>{run.topic}</div>
+      ),
+    },
+    {
+      key: "status",
+      title: "状态",
+      sortable: true,
+      filter: { field: "status", type: "text", required: true, options: RUN_STATUS_OPTIONS },
+      render: (_value, run) => <RunStatusBadge status={run.status} />,
+    },
+    {
+      key: "time",
+      title: "开始 / 耗时",
+      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
+      sortable: true,
+      filter: { field: "started_ms", type: "datetime", precision: "datetime", required: true },
+      render: (_value, run) => (<>{formatCompact(run.startedMs)}<div>{formatDuration(run.durationMs)}</div></>),
+    },
+    {
+      key: "rows",
+      title: "读取 / 推进",
+      align: "right",
+      className: "font-mono",
+      sortable: true,
+      filter: { field: "rows_fetched", type: "number", required: true, placeholder: "读取行数" },
+      render: (_value, run) => <>{count(run.rowsFetched)} / {count(run.rowsAdvanced)}</>,
+    },
+    {
+      key: "verdicts",
+      title: "成功 / 跳过 / 失败 / 重试",
+      align: "right",
+      className: "font-mono text-[11px]",
+      render: (_value, run) => (
+        <>
+          <span className="text-success">{count(run.successCount)}</span> / {count(run.skipCount)} / <span className="text-danger">{count(run.fatalCount)}</span> / <span className="text-warn">{count(run.retriableCount)}</span>
+        </>
+      ),
+    },
+    {
+      key: "error",
+      title: "错误",
+      filter: { field: "error_code", type: "text", placeholder: "错误码" },
+      render: (_value, run) => (
+        <div className="max-w-[280px] truncate text-[11px] text-danger" title={run.errorDetail ?? ""}>{run.errorCode || run.errorDetail || "—"}</div>
+      ),
+    },
+    {
+      key: "actions",
+      title: "",
+      width: 86,
+      render: (_value, run) => (
+        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); setSelectedRun(run); }}>详情</Button>
+      ),
+    },
+  ];
+
+  // 分页、排序、关键字与列筛选一起发给后端：`total` 是筛选后的总数，翻页才有意义。
+  const groupsQuery = useErrorGroups({
     keyword: params.keyword,
-    // 未显式给 start 时由后端按 end（缺省为当前时间）推导最近 30 天；
-    // 这里不能用“当前时间-30d”覆盖旧 end，否则历史深链会形成反向窗口。
     startMs: params.startMs,
     endMs: params.endMs,
     pageNum: params.page,
     pageSize: PAGE_SIZE,
-    _orderBy: "last_seen_ms:desc",
-  }), [params]);
+    _orderBy: groupSort ? `${GROUP_SORT_FIELDS[groupSort.key]}:${groupSort.dir}` : undefined,
+    ...specColumnFilterParams(groupColumns, groupFilters, GROUP_SORT_FIELDS),
+  }, mode === "groups" && !invalidFilterError);
 
-  const groupsQuery = useErrorGroups(query, mode === "groups" && !invalidFilterError);
   const runsQuery = useSourceRuns({
-    sourceId: params.sourceId,
-    status: runStatus || undefined,
+    keyword: params.keyword,
     startMs: params.startMs,
     endMs: params.endMs,
     pageNum: runPage,
     pageSize: PAGE_SIZE,
+    _orderBy: runSort ? `${RUN_SORT_FIELDS[runSort.key]}:${runSort.dir}` : undefined,
+    ...specColumnFilterParams(runColumns, runFilters, RUN_SORT_FIELDS),
   }, mode === "runs" && !invalidFilterError);
 
   const data = groupsQuery.data;
@@ -143,34 +362,28 @@ export function ErrorAnalysisPage() {
     }
   }, [params.selected, mode, selectedInList, directGroupQuery.data, selectedGroup?.id]);
 
-  const activeGroupFilters = [
-    params.taskId, params.sourceId, params.scope, params.stage, params.code,
-    params.errorFamily, params.verdict, params.topic, params.recordKey,
-    params.sourcePartition, params.sourceOffset, params.recovery, params.keyword,
-    params.startMs, params.endMs,
-  ].filter(Boolean).length;
-  const activeRunFilters = [params.sourceId, params.runStatus, params.startMs, params.endMs]
-    .filter(Boolean).length;
+  const groupColumnCount = Object.keys(specColumnFilterParams(groupColumns, groupFilters, GROUP_SORT_FIELDS)).length;
+  const runColumnCount = Object.keys(specColumnFilterParams(runColumns, runFilters, RUN_SORT_FIELDS)).length;
+  const activeGroupFilters = groupColumnCount + (params.keyword ? 1 : 0) + (params.startMs || params.endMs ? 1 : 0);
+  const activeRunFilters = runColumnCount + (params.keyword ? 1 : 0) + (params.startMs || params.endMs ? 1 : 0);
   const activeFilters = mode === "groups" ? activeGroupFilters : activeRunFilters;
-  const advancedCount = [
-    params.code, params.errorFamily, params.verdict, params.topic,
-    params.recordKey, params.sourcePartition, params.sourceOffset, params.startMs, params.endMs,
-  ].filter(Boolean).length;
-  useEffect(() => {
-    if (advancedCount > 0) setShowAdvanced(true);
-  }, [advancedCount > 0]);
+
   const resetFilters = () => {
-    update({
-      taskId: undefined, sourceId: undefined, scope: undefined, stage: undefined,
-      code: undefined, errorFamily: undefined, verdict: undefined, topic: undefined,
-      recordKey: undefined, sourcePartition: undefined, sourceOffset: undefined,
-      recovery: undefined, keyword: undefined, startMs: undefined, endMs: undefined,
-      runStatus: undefined, page: 1, runPage: 1,
-    });
+    setGroupFilters({});
+    setRunFilters({});
+    setGroupSort(null);
+    setRunSort(null);
+    update({ keyword: undefined, startMs: undefined, endMs: undefined, page: 1, runPage: 1 });
   };
   const patchFilters = (patch: Partial<ErrorQueueParams>) => update({ ...patch, page: 1, runPage: 1 });
-  const switchMode = (next: "groups" | "runs", patch: Partial<ErrorQueueParams> = {}) => {
+  const switchMode = (
+    next: "groups" | "runs",
+    patch: Partial<ErrorQueueParams> = {},
+    filters: { group?: ColumnFilterValues; run?: ColumnFilterValues } = {},
+  ) => {
     setMode(next);
+    if (filters.group) setGroupFilters(filters.group);
+    if (filters.run) setRunFilters(filters.run);
     update({ tab: next, selected: undefined, ...patch });
   };
   /** 统一时间范围控件：收起态一个按钮；空端仍按单边条件下发。 */
@@ -190,164 +403,6 @@ export function ErrorAnalysisPage() {
     />
   );
 
-  const openGroup = (group: ErrorGroup) => {
-    setSelectedGroup(group);
-    update({ selected: group.id, tab: mode });
-  };
-
-  const closeGroup = () => {
-    setSelectedGroup(null);
-    update({ selected: undefined });
-  };
-
-  const openEvent = async (event: ErrorEvent) => {
-    // 列表中的事件通常已含全文；仍按 ID 拉取一次，避免旧接口/裁剪字段导致证据不全。
-    setSelectedEvent(event);
-    setRefreshingEvent(true);
-    try {
-      setSelectedEvent(await errorAnalysisApi.event(event.id));
-    } catch {
-      // 保留时间线已返回的内容，由详情标识可能不完整；不阻断排障。
-    } finally {
-      setRefreshingEvent(false);
-    }
-  };
-
-  const groupColumns: SpecColumn<ErrorGroup>[] = [
-    {
-      key: "problem",
-      title: "问题 / 错误码",
-      render: (_value, group) => (
-        <div className="max-w-[310px]">
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11.5px] font-medium text-ink">{group.code}</span>
-            {group.scope === "extract" && <Badge tone="violet">抽取</Badge>}
-          </div>
-          <div className="mt-0.5 truncate text-[10.5px] text-muted" title={group.lastDetail ?? group.normalizedReason ?? ""}>
-            {group.lastDetail || group.normalizedReason || familyLabel(group.errorFamily)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "source",
-      title: "任务 / 来源",
-      render: (_value, group) => (
-        <>
-          <div className="max-w-[170px] truncate text-[11.5px]" title={group.taskName ?? group.sourceName ?? ""}>{group.taskName || group.sourceName || "未知来源"}</div>
-          <div className="max-w-[170px] truncate font-mono text-[10px] text-muted" title={group.topic ?? ""}>{group.topic || "—"}</div>
-        </>
-      ),
-    },
-    {
-      key: "stage",
-      title: "阶段",
-      render: (_value, group) => (
-        <>
-          <StageTag stage={group.stage} />
-          <div className="mt-0.5 text-[10px] text-muted">{familyLabel(group.errorFamily)}</div>
-        </>
-      ),
-    },
-    {
-      key: "counts",
-      title: "事件 / 实例",
-      align: "right",
-      className: "font-mono",
-      render: (_value, group) => (
-        <>
-          <span className="text-[12px] font-semibold text-ink">{count(group.eventCount)}</span>
-          <span className="mx-1 text-muted">/</span>
-          <span>{count(group.instanceCount)}</span>
-        </>
-      ),
-    },
-    {
-      key: "recovery",
-      title: "恢复状态",
-      render: (_value, group) => (
-        <>
-          <RecoveryBadge state={group.scope === "extract" ? "not_applicable" : group.recoveryState} />
-          <div className="mt-0.5 text-[10px] text-muted">
-            {group.scope === "extract" ? "按抽取轮次核查" : `${count(group.unrecoveredCount)} 未恢复 · ${count(group.uncorrelatableCount) + count(group.unknownCount)} 无法关联`}
-          </div>
-        </>
-      ),
-    },
-    {
-      key: "last",
-      title: "最近发生",
-      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
-      render: (_value, group) => formatCompact(group.lastSeenMs),
-    },
-    {
-      key: "evidence",
-      title: "证据",
-      render: (_value, group) => (group.evidenceComplete ? <Badge tone="success">完整</Badge> : <Badge tone="warn">有缺口</Badge>),
-    },
-    {
-      key: "actions",
-      title: "",
-      width: 86,
-      render: (_value, group) => (
-        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); openGroup(group); }}>分析</Button>
-      ),
-    },
-  ];
-
-  const runColumns: SpecColumn<SourceRun>[] = [
-    {
-      key: "source",
-      title: "抽取源 / topic",
-      render: (_value, run) => (
-        <>
-          <div className="text-[11.5px] text-ink-soft">{run.sourceName}</div>
-          <div className="max-w-[210px] truncate font-mono text-[10px] text-muted">{run.topic}</div>
-        </>
-      ),
-    },
-    { key: "status", title: "状态", render: (_value, run) => <RunStatusBadge status={run.status} /> },
-    {
-      key: "time",
-      title: "开始 / 耗时",
-      className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
-      render: (_value, run) => (<>{formatCompact(run.startedMs)}<div>{formatDuration(run.durationMs)}</div></>),
-    },
-    {
-      key: "rows",
-      title: "读取 / 推进",
-      align: "right",
-      className: "font-mono",
-      render: (_value, run) => <>{count(run.rowsFetched)} / {count(run.rowsAdvanced)}</>,
-    },
-    {
-      key: "verdicts",
-      title: "成功 / 跳过 / 失败 / 重试",
-      align: "right",
-      className: "font-mono text-[11px]",
-      render: (_value, run) => (
-        <>
-          <span className="text-success">{count(run.successCount)}</span> / {count(run.skipCount)} / <span className="text-danger">{count(run.fatalCount)}</span> / <span className="text-warn">{count(run.retriableCount)}</span>
-        </>
-      ),
-    },
-    {
-      key: "error",
-      title: "错误",
-      render: (_value, run) => (
-        <div className="max-w-[280px] truncate text-[11px] text-danger" title={run.errorDetail ?? ""}>{run.errorCode || run.errorDetail || "—"}</div>
-      ),
-    },
-    {
-      key: "actions",
-      title: "",
-      width: 86,
-      render: (_value, run) => (
-        <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); setSelectedRun(run); }}>详情</Button>
-      ),
-    },
-  ];
-
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
       <div className="shrink-0">
@@ -359,11 +414,11 @@ export function ErrorAnalysisPage() {
       </div>
 
       <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 md:grid-cols-5">
-        <OverviewMetric label="未恢复问题组" value={count(overview.data?.unrecoveredGroups)} hint="当前仍有未恢复实例关系" tone="danger" onClick={() => switchMode("groups", { recovery: "unrecovered", page: 1 })} />
+        <OverviewMetric label="未恢复问题组" value={count(overview.data?.unrecoveredGroups)} hint="当前仍有未恢复实例关系" tone="danger" onClick={() => switchMode("groups", { page: 1 }, { group: { recovery_state: { kind: "enum", values: ["unrecovered"] } } })} />
         <OverviewMetric label="24h 失败事件" value={count(overview.data?.failureEvents24h)} hint="每次失败各计一次" onClick={() => switchMode("groups", { startMs: daysAgo(1), endMs: undefined, page: 1 })} />
         <OverviewMetric label="24h 受影响实例" value={count(overview.data?.affectedInstances24h)} hint="同一实例可产生多次事件" onClick={() => switchMode("groups", { startMs: daysAgo(1), endMs: undefined, page: 1 })} />
-        <OverviewMetric label="无法关联或证据不足" value={count(overview.data?.uncorrelatableInstances) + count(overview.data?.unknownInstances)} hint="缺少可靠键，或历史恢复状态未知" tone="warn" onClick={() => switchMode("groups", { recovery: "uncorrelatable,unknown", page: 1 })} />
-        <OverviewMetric label="24h 抽取失败" value={count(overview.data?.sourceFailures24h)} hint="取数失败或投递受阻轮次" onClick={() => switchMode("runs", { runStatus: "failed", startMs: daysAgo(1), endMs: undefined, runPage: 1 })} />
+        <OverviewMetric label="无法关联或证据不足" value={count(overview.data?.uncorrelatableInstances) + count(overview.data?.unknownInstances)} hint="缺少可靠键，或历史恢复状态未知" tone="warn" onClick={() => switchMode("groups", { page: 1 }, { group: { recovery_state: { kind: "enum", values: ["uncorrelatable", "unknown"] } } })} />
+        <OverviewMetric label="24h 抽取失败" value={count(overview.data?.sourceFailures24h)} hint="取数失败或投递受阻轮次" onClick={() => switchMode("runs", { startMs: daysAgo(1), endMs: undefined, runPage: 1 }, { run: { status: { kind: "enum", values: ["failed"] } } })} />
       </div>
 
       {count(overview.data?.incompleteEvidenceGroups) > 0 && (
@@ -397,100 +452,39 @@ export function ErrorAnalysisPage() {
 
       <div className="flex min-h-[460px] flex-1 flex-col">
         <Panel className="flex min-h-0 flex-1 flex-col">
+          {/*
+            筛选行只留「跨列关键字」和查询窗口：任务、topic、阶段、恢复状态、计数、
+            证据完整度、抽取源、运行状态这些都能对应到具体列，一律走表头列筛选，
+            避免同一字段在筛选行和列筛选里各声明一次。
+          */}
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-            {mode === "groups" ? (
-              <>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-                  <DebouncedFilterInput aria-label="搜索错误码、记录键或异常" value={params.keyword ?? ""} delay={300} placeholder="错误码 / 记录键 / 异常" className="h-8 w-[230px] pl-8 text-[12px]" onCommit={(value) => update({ keyword: value, page: 1 })} />
-                </div>
-                <Select aria-label="任务" value={params.taskId ?? ""} className="h-8 w-[160px] text-[12px]" onChange={(e) => patchFilters({ taskId: e.target.value || undefined })}>
-                  <option value="">全部任务</option>
-                  {tasks.map((task) => <option key={task.id} value={task.id}>{task.name}</option>)}
-                </Select>
-                <Select aria-label="抽取源" value={params.sourceId ?? ""} className="h-8 w-[150px] text-[12px]" onChange={(e) => patchFilters({ sourceId: e.target.value || undefined })}>
-                  <option value="">全部抽取源</option>
-                  {sources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
-                </Select>
-                <Select aria-label="范围" value={params.scope ?? ""} className="h-8 w-[112px] text-[12px]" onChange={(e) => patchFilters({ scope: e.target.value || undefined })}>
-                  <option value="">全部范围</option>
-                  <option value="delivery">任务投递</option>
-                  <option value="extract">数据抽取</option>
-                </Select>
-                <Select aria-label="恢复状态" value={params.recovery ?? ""} className="h-8 w-[136px] text-[12px]" onChange={(e) => patchFilters({ recovery: e.target.value || undefined })}>
-                  <option value="">全部恢复状态</option>
-                  <option value="uncorrelatable,unknown">无法关联或证据不足</option>
-                  <option value="unrecovered">未恢复</option>
-                  <option value="recovered">已恢复</option>
-                  <option value="uncorrelatable">无法自动关联</option>
-                  <option value="unknown">历史证据不足</option>
-                  <option value="mixed">混合状态</option>
-                </Select>
-                <Select aria-label="失败阶段" value={params.stage ?? ""} className="h-8 w-[118px] text-[12px]" onChange={(e) => patchFilters({ stage: e.target.value || undefined })}>
-                  <option value="">全部阶段</option>
-                  {["extract", "mapping", "guard", "action", "transport", "verdict"].map((stage) => <option key={stage} value={stage}>{stageLabel(stage)}</option>)}
-                </Select>
-                <Button size="sm" variant={showAdvanced || advancedCount > 0 ? "soft" : "ghost"} icon={<SlidersHorizontal className="size-3.5" />} onClick={() => setShowAdvanced((v) => !v)} aria-expanded={showAdvanced}>
-                  更多筛选{advancedCount > 0 ? ` (${advancedCount})` : ""}
-                </Button>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  disabled={activeFilters === 0}
-                  aria-label="重置关键字与筛选条件"
-                  title="重置关键字与筛选条件"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <RotateCcw className="size-3.5" />
-                </button>
-                {showAdvanced && (
-                  <div className="flex basis-full flex-wrap items-center gap-2 border-t border-line/70 pt-2">
-                    <DebouncedFilterInput aria-label="错误码" value={params.code ?? ""} placeholder="精确错误码" className="h-8 w-[150px] font-mono text-[11.5px]" onCommit={(value) => patchFilters({ code: value })} />
-                    <Select aria-label="错误族" value={params.errorFamily ?? ""} className="h-8 w-[142px] text-[12px]" onChange={(e) => patchFilters({ errorFamily: e.target.value || undefined })}>
-                      <option value="">全部错误族</option>
-                      {FAMILY_OPTIONS.map((family) => <option key={family} value={family}>{familyLabel(family)}</option>)}
-                    </Select>
-                    <Select aria-label="失败结论" value={params.verdict ?? ""} className="h-8 w-[120px] text-[12px]" onChange={(e) => patchFilters({ verdict: e.target.value || undefined })}>
-                      <option value="">全部失败结论</option>
-                      <option value="fatal">fatal</option>
-                      <option value="retriable">retriable</option>
-                    </Select>
-                    <DebouncedFilterInput aria-label="Topic" value={params.topic ?? ""} placeholder="精确 topic" className="h-8 w-[160px] font-mono text-[11.5px]" onCommit={(value) => patchFilters({ topic: value })} />
-                    <DebouncedFilterInput aria-label="记录键" value={params.recordKey ?? ""} placeholder="精确记录键" className="h-8 w-[170px] font-mono text-[11.5px]" onCommit={(value) => patchFilters({ recordKey: value })} />
-                    <Input aria-label="源分区" type="number" value={params.sourcePartition ?? ""} placeholder="分区" className="h-8 w-[82px] text-[11.5px]" onChange={(e) => patchFilters({ sourcePartition: e.target.value || undefined })} />
-                    <DebouncedFilterInput aria-label="源 offset" type="number" value={params.sourceOffset ?? ""} placeholder="offset" className="h-8 w-[116px] text-[11.5px]" onCommit={(value) => patchFilters({ sourceOffset: value })} />
-                    {rangeInputs}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <Select aria-label="抽取源" value={params.sourceId ?? ""} className="h-8 w-[180px] text-[12px]" onChange={(e) => patchFilters({ sourceId: e.target.value || undefined })}>
-                  <option value="">全部抽取源</option>
-                  {sources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
-                </Select>
-                <Select aria-label="运行状态" value={runStatus} className="h-8 w-[140px] text-[12px]" onChange={(e) => patchFilters({ runStatus: e.target.value || undefined })}>
-                  <option value="">全部运行状态</option>
-                  <option value="failed">失败</option>
-                  <option value="stalled">投递受阻</option>
-                  <option value="success">成功</option>
-                  <option value="skipped">跳过</option>
-                  <option value="concurrent">并发拦截</option>
-                </Select>
-                {rangeInputs}
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  disabled={activeFilters === 0}
-                  aria-label="重置关键字与筛选条件"
-                  title="重置关键字与筛选条件"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <RotateCcw className="size-3.5" />
-                </button>
-                <span className="text-[11px] text-muted">每轮抽取的取数、投递计数和水位变化；不仅保留游标最后一次错误。</span>
-              </>
-            )}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+              <DebouncedFilterInput
+                aria-label={mode === "groups" ? "搜索错误码、记录键或异常" : "搜索抽取源、topic 或错误摘要"}
+                value={params.keyword ?? ""}
+                delay={300}
+                placeholder={mode === "groups" ? "错误码 / 记录键 / 异常" : "抽取源 / topic / 错误摘要"}
+                className="h-8 w-[250px] pl-8 text-[12px]"
+                onCommit={(value) => update({ keyword: value, page: 1, runPage: 1 })}
+              />
+            </div>
+            {rangeInputs}
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={activeFilters === 0}
+              aria-label="重置关键字、时间范围与列筛选"
+              title="重置关键字、时间范围与列筛选"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+            <span className="text-[11px] text-muted">
+              {mode === "groups"
+                ? "每列表头的漏斗可筛选该列；枚举列支持多选、全选与取消，空值用下拉承载。"
+                : "每轮抽取的取数、投递计数和水位变化；不仅保留游标最后一次错误。"}
+            </span>
           </div>
 
           {mode === "groups" ? (
@@ -505,7 +499,7 @@ export function ErrorAnalysisPage() {
             ) : (
               <SpecTable<ErrorGroup>
                 pageKey="error-groups"
-                minWidth={1080}
+                minWidth={1180}
                 columns={groupColumns}
                 dataSource={groups}
                 rowKey="id"
@@ -513,6 +507,17 @@ export function ErrorAnalysisPage() {
                 onReload={() => void groupsQuery.refetch()}
                 rowClassName={(group) => cn("cursor-pointer hover:bg-sunken/50", params.selected === group.id && "bg-accent-soft/40")}
                 onRow={(group) => ({ onClick: () => openGroup(group) })}
+                sortFields={GROUP_SORT_FIELDS}
+                sort={groupSort ? { field: groupSort.key, dir: groupSort.dir } : null}
+                onSortChange={(next) => {
+                  update({ page: 1 });
+                  setGroupSort(next ? { key: next.field, dir: next.dir } : null);
+                }}
+                columnFilters={groupFilters}
+                onColumnFiltersChange={(next) => {
+                  update({ page: 1 });
+                  setGroupFilters(next);
+                }}
                 pagination={{ current: params.page, pageSize: PAGE_SIZE, total, onChange: (page) => update({ page }) }}
                 locale={{ emptyText: <EmptyQueue filtered={activeFilters > 0} /> }}
               />
@@ -528,7 +533,7 @@ export function ErrorAnalysisPage() {
           ) : (
             <SpecTable<SourceRun>
               pageKey="source-runs"
-              minWidth={980}
+              minWidth={1080}
               columns={runColumns}
               dataSource={runs}
               rowKey="id"
@@ -536,12 +541,23 @@ export function ErrorAnalysisPage() {
               onReload={() => void runsQuery.refetch()}
               rowClassName={() => "cursor-pointer hover:bg-sunken/50"}
               onRow={(run) => ({ onClick: () => setSelectedRun(run) })}
+              sortFields={RUN_SORT_FIELDS}
+              sort={runSort ? { field: runSort.key, dir: runSort.dir } : null}
+              onSortChange={(next) => {
+                update({ runPage: 1 });
+                setRunSort(next ? { key: next.field, dir: next.dir } : null);
+              }}
+              columnFilters={runFilters}
+              onColumnFiltersChange={(next) => {
+                update({ runPage: 1 });
+                setRunFilters(next);
+              }}
               pagination={{ current: runPage, pageSize: PAGE_SIZE, total: runTotal, onChange: (page) => update({ runPage: page }) }}
               locale={{
                 emptyText: (
                   <PanelState
-                    title={runStatus || params.sourceId || params.startMs || params.endMs ? "没有符合筛选条件的抽取运行" : "没有抽取运行记录"}
-                    description={runStatus || params.sourceId || params.startMs || params.endMs ? "可清空筛选或扩大时间范围后重试。" : "手动执行一轮数据抽取后，这里会保留每轮取数、投递和水位结果。"}
+                    title={activeRunFilters > 0 ? "没有符合筛选条件的抽取运行" : "没有抽取运行记录"}
+                    description={activeRunFilters > 0 ? "可清空列筛选或扩大时间范围后重试。" : "手动执行一轮数据抽取后，这里会保留每轮取数、投递和水位结果。"}
                   />
                 ),
               }}

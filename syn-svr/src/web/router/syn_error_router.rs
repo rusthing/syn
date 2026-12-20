@@ -15,5 +15,15 @@ use crate::web::ctrl::syn_error_ctrl;
     ("/syn/error-instance/{id}/event/page", get(syn_error_ctrl::instance_event_page)),
     ("/syn/delivery/log/{id}", get(syn_error_ctrl::event_get)),
     ("/syn/source-run/page", get(syn_error_ctrl::source_run_page)),
+    ("/syn/error-group/search/page", get(syn_error_ctrl::search_group_page)),
+    (
+        "/syn/error-group/search/{id}/instance/page",
+        get(syn_error_ctrl::search_group_instance_page)
+    ),
+    (
+        "/syn/error-instance/search/{id}/event/page",
+        get(syn_error_ctrl::search_instance_event_page)
+    ),
+    ("/syn/source-run/search/page", get(syn_error_ctrl::search_source_run_page)),
 ])]
 struct SynErrorRouter;

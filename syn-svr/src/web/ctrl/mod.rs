@@ -4,6 +4,7 @@
 //! 从 Router 结构名推导的 `xxx_ctrl` 模块一一对应，改名会让宏找不到 handler。
 
 pub(crate) mod common;
+pub mod list_search;
 
 pub mod syn_canvas_layout_ctrl;
 pub mod syn_datasource_ctrl;

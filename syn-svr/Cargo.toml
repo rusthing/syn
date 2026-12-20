@@ -13,6 +13,7 @@ clap = { workspace = true, features = ["derive"] }
 config = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+serde_urlencoded = "0.7"
 serde_with = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "signal"] }
 axum = { workspace = true, features = ["macros"] }

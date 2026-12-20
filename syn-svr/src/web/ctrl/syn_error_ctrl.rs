@@ -13,7 +13,10 @@ use syn_api::{
     SynSourceRunVo,
 };
 
+use std::collections::HashMap;
+
 use super::common::*;
+use super::list_search::dto_from_query;
 use crate::svc::SynErrorQuerySvc;
 
 #[utoipa::path(get, path = "/syn/delivery/error-overview",
@@ -94,5 +97,62 @@ pub async fn source_run_page(
     Query(dto): Query<SynSourceRunQueryDto>,
 ) -> Result<Json<Ro<PageRx<SynSourceRunVo>>>, CtrlError> {
     let (page_num, total, list) = SynErrorQuerySvc::source_run_page(dto).await?;
+    Ok(ok_page("查询抽取运行成功", page_num, total, list))
+}
+
+// ---------------------------------------------------------------------------
+// `search/page` 口径：查询参数走扁平 map，业务字段由 `dto_from_query` 还原，
+// 其余 `字段-op` / `字段-0` 作为表头列筛选下推到 SQL。
+// ---------------------------------------------------------------------------
+
+#[utoipa::path(get, path = "/syn/error-group/search/page",
+    params(SynErrorGroupQueryDto),
+    responses((status = OK, body = Ro<PageRx<SynErrorGroupVo>>)))]
+#[log_call]
+pub async fn search_group_page(
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<Ro<PageRx<SynErrorGroupVo>>>, CtrlError> {
+    let dto: SynErrorGroupQueryDto = dto_from_query(&query);
+    let (page_num, total, list) = SynErrorQuerySvc::group_page_filtered(dto, Some(&query)).await?;
+    Ok(ok_page("查询问题组成功", page_num, total, list))
+}
+
+#[utoipa::path(get, path = "/syn/error-group/search/{id}/instance/page",
+    params(("id" = u64, Path, description = "问题组 ID"), SynErrorInstanceQueryDto),
+    responses((status = OK, body = Ro<PageRx<SynErrorInstanceVo>>)))]
+#[log_call]
+pub async fn search_group_instance_page(
+    Path(id): Path<i64>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<Ro<PageRx<SynErrorInstanceVo>>>, CtrlError> {
+    let dto: SynErrorInstanceQueryDto = dto_from_query(&query);
+    let (page_num, total, list) =
+        SynErrorQuerySvc::group_instances_filtered(id, dto, Some(&query)).await?;
+    Ok(ok_page("查询组内实例成功", page_num, total, list))
+}
+
+#[utoipa::path(get, path = "/syn/error-instance/search/{id}/event/page",
+    params(("id" = u64, Path, description = "数据实例 ID"), SynErrorEventQueryDto),
+    responses((status = OK, body = Ro<PageRx<SynErrorEventVo>>)))]
+#[log_call]
+pub async fn search_instance_event_page(
+    Path(id): Path<i64>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<Ro<PageRx<SynErrorEventVo>>>, CtrlError> {
+    let dto: SynErrorEventQueryDto = dto_from_query(&query);
+    let (page_num, total, list) =
+        SynErrorQuerySvc::event_page_filtered(id, dto, Some(&query)).await?;
+    Ok(ok_page("查询实例事件成功", page_num, total, list))
+}
+
+#[utoipa::path(get, path = "/syn/source-run/search/page",
+    params(SynSourceRunQueryDto),
+    responses((status = OK, body = Ro<PageRx<SynSourceRunVo>>)))]
+#[log_call]
+pub async fn search_source_run_page(
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Json<Ro<PageRx<SynSourceRunVo>>>, CtrlError> {
+    let dto: SynSourceRunQueryDto = dto_from_query(&query);
+    let (page_num, total, list) = SynErrorQuerySvc::source_run_page_filtered(dto, Some(&query)).await?;
     Ok(ok_page("查询抽取运行成功", page_num, total, list))
 }

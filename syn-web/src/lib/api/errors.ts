@@ -1,5 +1,12 @@
 import { request } from "./http";
+import type { QueryValue } from "../api-types";
 import type { Page } from "./types";
+
+/**
+ * 列筛选参数：`字段-op` / `字段-0` 这类键不属于业务 DTO，只能随查询一起下发。
+ * 列表接口一律走 `search/page`，业务字段与列筛选在同一份扁平查询里。
+ */
+export type ColumnQuery = Record<string, QueryValue>;
 
 /** 后端 U64/时间戳均为字符串；普通计数在 VO 中是 number 或字符串，统一由展示层转换。 */
 export interface ErrorGroup {
@@ -187,18 +194,18 @@ export interface SourceRunQuery {
 
 export const errorAnalysisApi = {
   overview: (): Promise<ErrorOverview> => request("/syn/delivery/error-overview"),
-  groups: (query: ErrorGroupQuery): Promise<Page<ErrorGroup>> =>
-    request("/syn/error-group/page", { query: { ...query } }),
+  groups: (query: ErrorGroupQuery & ColumnQuery): Promise<Page<ErrorGroup>> =>
+    request("/syn/error-group/search/page", { query: { ...query } }),
   group: (id: string): Promise<ErrorGroup> => request(`/syn/error-group/${encodeURIComponent(id)}`),
-  instances: (id: string, query: ErrorInstanceQuery): Promise<Page<ErrorInstance>> =>
-    request(`/syn/error-group/${encodeURIComponent(id)}/instance/page`, { query: { ...query } }),
+  instances: (id: string, query: ErrorInstanceQuery & ColumnQuery): Promise<Page<ErrorInstance>> =>
+    request(`/syn/error-group/search/${encodeURIComponent(id)}/instance/page`, { query: { ...query } }),
   instance: (id: string): Promise<ErrorInstance> =>
     request(`/syn/error-instance/${encodeURIComponent(id)}`),
-  events: (id: string, query: ErrorEventQuery): Promise<Page<ErrorEvent>> =>
-    request(`/syn/error-instance/${encodeURIComponent(id)}/event/page`, { query: { ...query } }),
+  events: (id: string, query: ErrorEventQuery & ColumnQuery): Promise<Page<ErrorEvent>> =>
+    request(`/syn/error-instance/search/${encodeURIComponent(id)}/event/page`, { query: { ...query } }),
   event: (id: string): Promise<ErrorEvent> => request(`/syn/delivery/log/${encodeURIComponent(id)}`),
-  sourceRuns: (query: SourceRunQuery): Promise<Page<SourceRun>> =>
-    request("/syn/source-run/page", { query: { ...query } }),
+  sourceRuns: (query: SourceRunQuery & ColumnQuery): Promise<Page<SourceRun>> =>
+    request("/syn/source-run/search/page", { query: { ...query } }),
 };
 
 export function count(value: number | string | null | undefined): number {

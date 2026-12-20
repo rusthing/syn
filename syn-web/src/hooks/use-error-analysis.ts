@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   errorAnalysisApi,
+  type ColumnQuery,
   type ErrorEventQuery,
   type ErrorGroupQuery,
   type ErrorInstanceQuery,
@@ -16,7 +17,7 @@ export function useErrorOverview() {
   });
 }
 
-export function useErrorGroups(query: ErrorGroupQuery, enabled = true) {
+export function useErrorGroups(query: ErrorGroupQuery & ColumnQuery, enabled = true) {
   return useQuery({
     queryKey: ["error-groups", query],
     queryFn: () => errorAnalysisApi.groups(query),
@@ -27,7 +28,7 @@ export function useErrorGroups(query: ErrorGroupQuery, enabled = true) {
   });
 }
 
-export function useErrorInstances(groupId: string | undefined, query: ErrorInstanceQuery) {
+export function useErrorInstances(groupId: string | undefined, query: ErrorInstanceQuery & ColumnQuery) {
   return useQuery({
     queryKey: ["error-instances", groupId, query],
     queryFn: () => errorAnalysisApi.instances(groupId!, query),
@@ -37,7 +38,7 @@ export function useErrorInstances(groupId: string | undefined, query: ErrorInsta
   });
 }
 
-export function useErrorEvents(instanceId: string | undefined, query: ErrorEventQuery) {
+export function useErrorEvents(instanceId: string | undefined, query: ErrorEventQuery & ColumnQuery) {
   return useQuery({
     queryKey: ["error-events", instanceId, query],
     queryFn: () => errorAnalysisApi.events(instanceId!, query),
@@ -47,7 +48,7 @@ export function useErrorEvents(instanceId: string | undefined, query: ErrorEvent
   });
 }
 
-export function useSourceRuns(query: SourceRunQuery, enabled: boolean) {
+export function useSourceRuns(query: SourceRunQuery & ColumnQuery, enabled: boolean) {
   return useQuery({
     queryKey: ["source-runs", query],
     queryFn: () => errorAnalysisApi.sourceRuns(query),

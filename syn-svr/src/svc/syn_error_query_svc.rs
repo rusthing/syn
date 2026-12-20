@@ -7,6 +7,8 @@
 use robotech::api::U64;
 use robotech::db::get_db_conn;
 use robotech::svc::SvcError;
+use std::collections::HashMap;
+
 use sea_orm::{ConnectionTrait, DbBackend, DbErr, Statement};
 use syn_api::{
     SynErrorEventQueryDto, SynErrorEventVo, SynErrorGroupQueryDto, SynErrorGroupVo,
@@ -16,6 +18,7 @@ use syn_api::{
 use wheel_rs::time_utils::now_ms;
 
 use super::{db_err, error_analysis::contains_like_pattern, invalid};
+use crate::web::ctrl::list_search::{ColKind, append_column_filters};
 
 fn runtime(msg: impl Into<String>) -> SvcError {
     SvcError::Runtime(anyhow::anyhow!(msg.into()))
@@ -179,6 +182,90 @@ fn order_clause_with_record_key(
 }
 
 /// 问题组固定排序白名单。
+/// 问题组的可筛列：`(实体列名, 类型)`，别名 `g`。
+const GROUP_COLUMNS: &[(&str, ColKind)] = &[
+    ("scope", ColKind::Text),
+    ("stage", ColKind::Text),
+    ("code", ColKind::Text),
+    ("error_family", ColKind::Text),
+    ("recovery_state", ColKind::Text),
+    ("topic", ColKind::Text),
+    ("task_name", ColKind::Text),
+    ("normalized_reason", ColKind::Text),
+    ("event_count", ColKind::Int),
+    ("instance_count", ColKind::Int),
+    ("recovered_count", ColKind::Int),
+    ("unrecovered_count", ColKind::Int),
+    ("uncorrelatable_count", ColKind::Int),
+    ("unknown_count", ColKind::Int),
+    ("first_seen_ms", ColKind::Ms),
+    ("last_seen_ms", ColKind::Ms),
+    ("evidence_complete", ColKind::Bool),
+];
+
+/// 数据实例的可筛列，别名 `i`（组内视图同样以 `i` 为主表）。
+const INSTANCE_COLUMNS: &[(&str, ColKind)] = &[
+    ("task_name", ColKind::Text),
+    ("instance_key", ColKind::Text),
+    ("record_key", ColKind::Text),
+    ("topic", ColKind::Text),
+    ("recovery_state", ColKind::Text),
+    ("failure_count", ColKind::Int),
+    ("first_failure_ms", ColKind::Ms),
+    ("last_failure_ms", ColKind::Ms),
+    ("correlatable", ColKind::Bool),
+];
+
+/// 组内实例的可筛列，别名 `gi`：组内视图展示的是关系表上的组内计数与状态，
+/// 筛选必须打在同一个别名上，否则界面上的数字和筛选结果对不上。
+const GROUP_INSTANCE_COLUMNS: &[(&str, ColKind)] = &[
+    ("recovery_state", ColKind::Text),
+    ("failure_count", ColKind::Int),
+    ("first_failure_ms", ColKind::Ms),
+    ("last_failure_ms", ColKind::Ms),
+    ("recovered_ms", ColKind::Ms),
+    ("evidence_complete", ColKind::Bool),
+];
+
+/// 组内视图里只存在实例表上的列（关系表没有记录键），单独一组合并进来。
+const GROUP_INSTANCE_INSTANCE_COLUMNS: &[(&str, ColKind)] = &[
+    ("record_key", ColKind::Text),
+    ("instance_key", ColKind::Text),
+    ("task_name", ColKind::Text),
+    ("topic", ColKind::Text),
+];
+
+/// 实例事件（`syn_delivery_log`）的可筛列，别名 `l`。
+const EVENT_COLUMNS: &[(&str, ColKind)] = &[
+    ("event_kind", ColKind::Text),
+    ("stage", ColKind::Text),
+    ("code", ColKind::Text),
+    ("record_key", ColKind::Text),
+    ("source_partition", ColKind::Int),
+    ("source_offset", ColKind::Int),
+    ("verdict", ColKind::Int),
+    ("create_ms", ColKind::Ms),
+];
+
+/// 抽取运行的可筛列，别名 `r`。
+const RUN_COLUMNS: &[(&str, ColKind)] = &[
+    ("source_name", ColKind::Text),
+    ("run_type", ColKind::Text),
+    ("status", ColKind::Text),
+    ("topic", ColKind::Text),
+    ("error_code", ColKind::Text),
+    ("error_family", ColKind::Text),
+    ("success_count", ColKind::Int),
+    ("skip_count", ColKind::Int),
+    ("fatal_count", ColKind::Int),
+    ("retriable_count", ColKind::Int),
+    ("rows_fetched", ColKind::Int),
+    ("rows_advanced", ColKind::Int),
+    ("started_ms", ColKind::Ms),
+    ("finished_ms", ColKind::Ms),
+    ("duration_ms", ColKind::Int),
+];
+
 const GROUP_SORT: &[&str] = &[
     "first_seen_ms",
     "last_seen_ms",
@@ -224,6 +311,14 @@ impl SynErrorQuerySvc {
     /// 问题组分页。
     pub async fn group_page(
         dto: SynErrorGroupQueryDto,
+    ) -> Result<(U64, U64, Vec<SynErrorGroupVo>), SvcError> {
+        Self::group_page_filtered(dto, None).await
+    }
+
+    /// 问题组分页（`search/page` 口径）：额外叠加表头列筛选条件。
+    pub async fn group_page_filtered(
+        dto: SynErrorGroupQueryDto,
+        column: Option<&HashMap<String, String>>,
     ) -> Result<(U64, U64, Vec<SynErrorGroupVo>), SvcError> {
         let db = get_db_conn()?;
         let (start, end) = range(dto.start_ms, dto.end_ms)?;
@@ -290,6 +385,9 @@ impl SynErrorQuerySvc {
                  and l.event_kind='failure' and l.source_offset=${n})"
             ));
         }
+        if let Some(column) = column {
+            append_column_filters(column, "g", GROUP_COLUMNS, &mut filter, &mut vals);
+        }
         let from = format!("syn_error_group g where {}", filter.join(" and "));
         let order = order_clause(dto.order_by(), GROUP_SORT, "g", "last_seen_ms", "id")?;
         let (page, total, rows) = count_and_page(
@@ -334,9 +432,27 @@ impl SynErrorQuerySvc {
         Self::instance_page(dto).await
     }
 
+    /// 组内实例分页（`search/page` 口径）。
+    pub async fn group_instances_filtered(
+        group_id: i64,
+        mut dto: SynErrorInstanceQueryDto,
+        column: Option<&HashMap<String, String>>,
+    ) -> Result<(U64, U64, Vec<SynErrorInstanceVo>), SvcError> {
+        dto.group_id = Some(U64::from(group_id as u64));
+        Self::instance_page_filtered(dto, column).await
+    }
+
     /// 实例分页。指定 group_id 时使用组内状态与组内计数，否则使用实例最新状态。
     pub async fn instance_page(
         dto: SynErrorInstanceQueryDto,
+    ) -> Result<(U64, U64, Vec<SynErrorInstanceVo>), SvcError> {
+        Self::instance_page_filtered(dto, None).await
+    }
+
+    /// 实例分页（`search/page` 口径）。
+    pub async fn instance_page_filtered(
+        dto: SynErrorInstanceQueryDto,
+        column: Option<&HashMap<String, String>>,
     ) -> Result<(U64, U64, Vec<SynErrorInstanceVo>), SvcError> {
         let db = get_db_conn()?;
         let gid = u64_id(dto.group_id);
@@ -429,6 +545,22 @@ impl SynErrorQuerySvc {
         if let Some(kw) = opt_text(&dto.keyword) {
             push_instance_keyword_filter(&mut filter, &mut vals, kw);
         }
+        if let Some(column) = column {
+            // 组内视图同时有 `gi`（组内计数/状态）与 `i`（实例自身）两张表，
+            // 白名单按别名拆开各追加一次，条件互不重叠。
+            if dto.group_id.is_some() {
+                append_column_filters(column, "gi", GROUP_INSTANCE_COLUMNS, &mut filter, &mut vals);
+                append_column_filters(
+                    column,
+                    "i",
+                    GROUP_INSTANCE_INSTANCE_COLUMNS,
+                    &mut filter,
+                    &mut vals,
+                );
+            } else {
+                append_column_filters(column, "i", INSTANCE_COLUMNS, &mut filter, &mut vals);
+            }
+        }
         let from_where = with_optional_filters(from, &filter);
         let order = if gid.is_some() {
             // record_key 只在实例表；其余排序字段使用关系表的组内值。
@@ -481,6 +613,15 @@ impl SynErrorQuerySvc {
         instance_id: i64,
         dto: SynErrorEventQueryDto,
     ) -> Result<(U64, U64, Vec<SynErrorEventVo>), SvcError> {
+        Self::event_page_filtered(instance_id, dto, None).await
+    }
+
+    /// 实例事件分页（`search/page` 口径）。
+    pub async fn event_page_filtered(
+        instance_id: i64,
+        dto: SynErrorEventQueryDto,
+        column: Option<&HashMap<String, String>>,
+    ) -> Result<(U64, U64, Vec<SynErrorEventVo>), SvcError> {
         let db = get_db_conn()?;
         let mut vals = vec![instance_id.into()];
         let mut filter = vec!["l.instance_id=$1".to_string()];
@@ -502,6 +643,9 @@ impl SynErrorQuerySvc {
         );
         if let Some(v) = opt_text(&dto.verdict) {
             push_eq(&mut filter, &mut vals, "l.verdict", Some(all_verdict(v)?));
+        }
+        if let Some(column) = column {
+            append_column_filters(column, "l", EVENT_COLUMNS, &mut filter, &mut vals);
         }
         let from = format!("syn_delivery_log l where {}", filter.join(" and "));
         let order = order_clause(dto.order_by(), EVENT_SORT, "l", "create_ms", "id")?;
@@ -548,6 +692,14 @@ impl SynErrorQuerySvc {
     pub async fn source_run_page(
         dto: SynSourceRunQueryDto,
     ) -> Result<(U64, U64, Vec<SynSourceRunVo>), SvcError> {
+        Self::source_run_page_filtered(dto, None).await
+    }
+
+    /// 抽取运行分页（`search/page` 口径）。
+    pub async fn source_run_page_filtered(
+        dto: SynSourceRunQueryDto,
+        column: Option<&HashMap<String, String>>,
+    ) -> Result<(U64, U64, Vec<SynSourceRunVo>), SvcError> {
         let db = get_db_conn()?;
         let (start, end) = range(dto.start_ms, dto.end_ms)?;
         let mut vals = vec![start.into(), end.into()];
@@ -569,6 +721,9 @@ impl SynErrorQuerySvc {
         );
         if let Some(kw) = opt_text(&dto.keyword) {
             push_run_keyword_filter(&mut filter, &mut vals, kw);
+        }
+        if let Some(column) = column {
+            append_column_filters(column, "r", RUN_COLUMNS, &mut filter, &mut vals);
         }
         let from = format!("syn_source_run r where {}", filter.join(" and "));
         let order = order_clause(dto.order_by(), RUN_SORT, "r", "started_ms", "id")?;
