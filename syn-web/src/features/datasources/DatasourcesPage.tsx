@@ -12,7 +12,8 @@ import { ConfirmDialog } from "@/components/ui/Drawer";
 import { PanelState } from "@/components/ui/Panel";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard } from "@/components/page";
-import { SpecTable, type SpecColumn } from "@/components/SpecTable";
+import { SpecTable, filterSpecRows, type SpecColumn } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/time";
 import type { DatasourceInfo } from "@/lib/api/types";
@@ -33,6 +34,8 @@ export function DatasourcesPage() {
   const { data, isLoading, error, refetch } = useDatasources();
   const { setEnabled, remove } = useDatasourceMutations();
   const toast = useToast();
+  /** 表头列筛选（规范 4a）：条件都在列上，页面不再单开一行搜索条。 */
+  const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   /** null 数据源 = 新建；带实体 = 编辑 */
   const [editor, setEditor] = useState<{ open: boolean; datasource: DatasourceInfo | null }>({
     open: false,
@@ -67,12 +70,21 @@ export function DatasourcesPage() {
       dataIndex: "code",
       width: 140,
       sortable: true,
+      filter: { field: "code", placeholder: "编码包含…" },
       render: (value) => <span className="font-mono text-[11px]">{String(value ?? "")}</span>,
     },
     {
       title: "目标（脱敏）",
       dataIndex: "target",
       width: 200,
+      filter: {
+        field: "engine",
+        options: [
+          { value: "pg", label: "PG" },
+          { value: "mysql", label: "MySQL" },
+          { value: "sqlite", label: "SQLite" },
+        ],
+      },
       render: (_value, d) => (
         <span className="flex items-center gap-1.5">
           <span className="shrink-0 rounded bg-ink/[0.05] px-1 font-mono text-[10px] text-muted">
@@ -95,6 +107,7 @@ export function DatasourcesPage() {
       dataIndex: "remark",
       width: 180,
       ellipsis: true,
+      filter: { field: "remark", placeholder: "备注包含…", required: false },
       render: (value) => (value == null ? <span className="text-muted">—</span> : String(value)),
     },
     {
@@ -111,8 +124,15 @@ export function DatasourcesPage() {
     {
       title: "启用",
       dataIndex: "enabled",
-      width: 76,
       align: "center",
+      toggle: true,
+      filter: {
+        field: "enabled",
+        options: [
+          { value: "true", label: "启用" },
+          { value: "false", label: "停用" },
+        ],
+      },
       render: (_value, d) => (
         <Switch
           checked={d.enabled}
@@ -215,7 +235,13 @@ export function DatasourcesPage() {
         minWidth={1040}
         onReload={() => void refetch()}
         columns={columns}
-        dataSource={list}
+        columnFilters={columnFilters}
+        onColumnFiltersChange={setColumnFilters}
+        dataSource={filterSpecRows(list, columns, columnFilters, (row, key) => {
+          if (key === "engine") return row.engine;
+          if (key === "enabled") return String(row.enabled);
+          return (row as unknown as Record<string, unknown>)[key];
+        })}
         loading={isLoading}
         sort={sort}
         onSortChange={setSort}
