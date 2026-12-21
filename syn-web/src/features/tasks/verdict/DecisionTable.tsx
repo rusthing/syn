@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
+import { TreeExpandControls } from "@/components/ui/tree-expand-controls";
 import { Input, Select } from "@/components/ui/Field";
 import { AssertEditor } from "@/components/spec/AssertEditor";
 import { cn } from "@/lib/utils";
@@ -439,6 +440,12 @@ export function DecisionTable({
     return out;
   }, [rules]);
 
+  /** 有子树的才算「可折叠」；叶子本来就没有可收的东西，不参与展开/收起判定。 */
+  const foldableIds = useMemo(
+    () => rows.filter((row) => row.childIds.length > 0).map((row) => row.id),
+    [rows],
+  );
+
   const endDrag = () => {
     dragRef.current = null;
     setDrag(null);
@@ -470,20 +477,15 @@ export function DecisionTable({
           自上而下 · 首个命中即停 · <span className="font-medium text-accent">行序 = 优先级</span>
         </span>
         <span className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onCollapseAll}
-            className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10.5px] text-ink-soft transition-colors hover:border-accent/40 hover:text-accent"
-          >
-            全部收起
-          </button>
-          <button
-            type="button"
-            onClick={onExpandAll}
-            className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10.5px] text-ink-soft transition-colors hover:border-accent/40 hover:text-accent"
-          >
-            全部展开
-          </button>
+          {/* 规范 §7 第 8 条：展开 / 收起只留图标 + hint。 */}
+          <TreeExpandControls
+            label="语句"
+            dense
+            allExpanded={foldableIds.length > 0 && foldableIds.every((id) => !collapsed.has(id))}
+            allCollapsed={foldableIds.every((id) => collapsed.has(id))}
+            onExpandAll={onExpandAll}
+            onCollapseAll={onCollapseAll}
+          />
         </span>
       </div>
 
