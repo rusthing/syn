@@ -146,6 +146,7 @@ export function ErrorAnalysisPage() {
     {
       key: "task",
       title: "任务",
+      width: 170,
       filter: { field: "task_name", type: "text", placeholder: "任务名" },
       render: (_value, group) => (
         <div className="max-w-[170px] truncate text-[11.5px]" title={group.taskName ?? group.sourceName ?? ""}>{group.taskName || group.sourceName || "未知来源"}</div>
@@ -154,6 +155,7 @@ export function ErrorAnalysisPage() {
     {
       key: "topic",
       title: "Topic",
+      width: 170,
       filter: { field: "topic", type: "text", placeholder: "topic" },
       render: (_value, group) => (
         <div className="max-w-[170px] truncate font-mono text-[10.5px] text-muted" title={group.topic ?? ""}>{group.topic || "—"}</div>
@@ -175,6 +177,7 @@ export function ErrorAnalysisPage() {
     {
       key: "counts",
       title: "事件 / 实例",
+      width: 130,
       align: "right",
       className: "font-mono",
       sortable: true,
@@ -204,6 +207,7 @@ export function ErrorAnalysisPage() {
     {
       key: "last",
       title: "最近发生",
+      width: 150,
       className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
       sortable: true,
       filter: { field: "last_seen_ms", type: "datetime", precision: "datetime", required: true },
@@ -217,7 +221,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "actions",
-      title: "",
+      title: "操作",
       width: 86,
       render: (_value, group) => (
         <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); openGroup(group); }}>分析</Button>
@@ -288,7 +292,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "actions",
-      title: "",
+      title: "操作",
       width: 86,
       render: (_value, run) => (
         <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); setSelectedRun(run); }}>详情</Button>
