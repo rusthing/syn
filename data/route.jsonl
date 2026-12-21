@@ -46,3 +46,5 @@
 {"m":"PUT","p":"/syn/task/{id}/enabled","a":"authz","g":"004001001"}
 {"m":"GET","p":"/syn/task/search/page","a":"authz","g":"004001001"}
 {"m":"GET","p":"/syn/openapi.json","a":"authn"}
+{"m":"GET","p":"/syn/swagger-ui","a":"authn"}
+{"m":"GET","p":"/syn/swagger-ui/{*rest}","a":"authn"}
