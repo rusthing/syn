@@ -7,6 +7,7 @@
 import { useState } from "react";
 import type { Rule, TaskSpec, Verdict } from "@/lib/api/types";
 import { judge } from "@/lib/spec/evaluate";
+import { Input, Select } from "@/components/ui/primitives";
 import { VerdictBadge } from "./VerdictBadge";
 
 export interface TrialResult {
@@ -95,45 +96,45 @@ export function TrialPanel({
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="mb-0.5 block text-[10px] text-muted">状态码</span>
-          <input
+          <Input
             value={status}
             inputMode="numeric"
             onChange={(e) => setStatus(e.target.value)}
-            className="h-8 w-[84px] rounded-md border border-line bg-surface px-2 font-mono text-[11.5px] text-ink outline-none focus:border-accent"
+            className="w-[84px] font-mono"
           />
         </label>
         {!advanced && (
           <>
             <label className="block">
               <span className="mb-0.5 block text-[10px] text-muted">body.code</span>
-              <input
+              <Input
                 value={code}
                 inputMode="numeric"
                 onChange={(e) => setCode(e.target.value)}
-                className="h-8 w-[96px] rounded-md border border-line bg-surface px-2 font-mono text-[11.5px] text-ink outline-none focus:border-accent"
+                className="w-[96px] font-mono"
               />
             </label>
             <label className="block">
               <span className="mb-0.5 block text-[10px] text-muted">body.retryable</span>
-              <select
+              <Select
                 value={retryable ? "true" : "false"}
                 onChange={(e) => setRetryable(e.target.value === "true")}
-                className="h-8 rounded-md border border-line bg-surface px-2 text-[11px] text-ink-soft outline-none focus:border-accent"
+                className="w-auto"
               >
                 <option value="true">true</option>
                 <option value="false">false</option>
-              </select>
+              </Select>
             </label>
           </>
         )}
         {advanced && (
           <label className="block min-w-[240px] flex-1">
             <span className="mb-0.5 block text-[10px] text-muted">响应体 JSON（任意字段）</span>
-            <input
+            <Input
               value={bodyText}
               spellCheck={false}
               onChange={(e) => setBodyText(e.target.value)}
-              className="h-8 w-full rounded-md border border-line bg-surface px-2 font-mono text-[11.5px] text-ink outline-none focus:border-accent"
+              className="w-full font-mono"
             />
           </label>
         )}

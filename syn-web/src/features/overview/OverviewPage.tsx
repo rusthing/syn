@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Panel, PanelHeader, PanelState, Skeleton } from "@/components/ui/Panel";
+import { Button } from "@/components/ui/primitives";
 import { PageHeader, StatCard } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/syn-utils";
@@ -79,13 +80,9 @@ export function OverviewPage() {
             title="加载失败"
             description={(error as Error).message}
             action={
-              <button
-                type="button"
-                className="h-8 rounded-lg border border-line px-3 text-[12.5px]"
-                onClick={() => void refetch()}
-              >
+              <Button size="sm" onClick={() => void refetch()}>
                 重试
-              </button>
+              </Button>
             }
           />
         </Panel>

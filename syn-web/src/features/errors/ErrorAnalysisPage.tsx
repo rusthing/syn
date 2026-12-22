@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { AlertTriangle, RefreshCw, RotateCcw, Search, ShieldQuestion } from "lucide-react";
+import { AlertTriangle, RefreshCw, Search, ShieldQuestion } from "lucide-react";
 import { PageHeader } from "@/components/page";
-import { Button, Input } from "@/components/ui/primitives";
+import { Button, Input, ResetFiltersButton } from "@/components/ui/primitives";
 import { Panel, PanelState } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
 import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
@@ -474,16 +474,11 @@ export function ErrorAnalysisPage() {
               />
             </div>
             {rangeInputs}
-            <button
-              type="button"
-              onClick={resetFilters}
+            <ResetFiltersButton
+              onReset={resetFilters}
               disabled={activeFilters === 0}
-              aria-label="重置关键字、时间范围与列筛选"
-              title="重置关键字、时间范围与列筛选"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <RotateCcw className="size-3.5" />
-            </button>
+              label="重置关键字、时间范围与列筛选"
+            />
             <span className="text-[11px] text-muted">
               {mode === "groups"
                 ? "每列表头的漏斗可筛选该列；枚举列支持多选、全选与取消，空值用下拉承载。"
