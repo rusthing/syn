@@ -36,7 +36,7 @@ export function MappingEditor({
 
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <table className="w-full border-collapse text-[12px]">
+      <table className="w-full text-[12px] border-separate border-spacing-0 [&>tbody>tr>td]:border-t [&>tbody>tr>td]:border-line/70">
         <thead>
           <tr className="bg-sunken/70">
             <th className="w-[19%] px-2 py-1.5 text-left text-[10.5px] font-medium text-muted">目标字段</th>
@@ -55,7 +55,7 @@ export function MappingEditor({
             const isConst = row.const !== undefined;
             const rowIssues = issues ? issuesUnder(issues, `${pathPrefix}[${i}]`) : [];
             return (
-              <tr key={i} className={cn("border-t border-line/70", rowIssues.length > 0 && "bg-danger-soft/40")}>
+              <tr key={i} className={cn(rowIssues.length > 0 && "bg-danger-soft/40")}>
                 <td className="px-2 py-1.5">
                   <Input
                     value={row.to}

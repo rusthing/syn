@@ -35,7 +35,7 @@ export function IfMatrix({ rule }: { rule: IfRule }) {
   return (
     <div className="space-y-1.5">
       <div className="overflow-x-auto rounded-md border border-line/85">
-        <table className="w-full border-collapse text-[11px]">
+        <table className="w-full text-[11px] border-separate border-spacing-0 [&>tbody>tr>td]:border-t [&>tbody>tr>td]:border-line/70">
           <thead>
             <tr className="bg-sunken/70 text-left text-[10.5px] text-muted">
               <th className="whitespace-nowrap px-2 py-1 font-medium">分支</th>
@@ -52,7 +52,7 @@ export function IfMatrix({ rule }: { rule: IfRule }) {
             {data.rows.map((row) => (
               <tr
                 key={row.no}
-                className={cn("border-t border-line/70 align-top", row.flags.length > 0 && "bg-warn-soft/50")}
+                className={cn("align-top", row.flags.length > 0 && "bg-warn-soft/50")}
               >
                 <td className="whitespace-nowrap px-2 py-1">
                   <span className="tnum mr-1 font-mono text-[10.5px] text-muted">{row.no}</span>
@@ -126,7 +126,7 @@ export function SwitchMatrix({
   return (
     <div className="space-y-1.5">
       <div className="overflow-x-auto rounded-md border border-line/85">
-        <table className="w-full border-collapse text-[11px]">
+        <table className="w-full text-[11px] border-separate border-spacing-0 [&>tbody>tr>td]:border-t [&>tbody>tr>td]:border-line/70">
           <thead>
             <tr className="bg-sunken/70 text-left text-[10.5px] text-muted">
               <th className="w-[40px] px-2 py-1 font-medium">#</th>
@@ -140,7 +140,7 @@ export function SwitchMatrix({
               const armPath = `${path}.cases[${i}]`;
               const bad = issues ? issuesUnder(issues, `${armPath}.values`).filter((x) => x.path.endsWith(".values")) : [];
               return (
-                <tr key={row.no} className={cn("border-t border-line/70", (bad.length > 0 || row.dup.length > 0) && "bg-danger-soft/40")}>
+                <tr key={row.no} className={cn((bad.length > 0 || row.dup.length > 0) && "bg-danger-soft/40")}>
                   <td className="px-2 py-1 font-mono text-[10.5px] text-muted">{row.no}</td>
                   <td className="px-2 py-1">
                     <div className="flex items-center gap-1">
@@ -174,7 +174,7 @@ export function SwitchMatrix({
                 </tr>
               );
             })}
-            <tr className="border-t border-line-strong/60 bg-sunken/50">
+            <tr className="bg-sunken/50">
               <td className="px-2 py-1 font-mono text-[10.5px] text-muted">—</td>
               <td className="px-2 py-1 text-ink-soft">
                 <span className="rounded bg-ink/[0.06] px-1 py-px text-[10px] font-medium text-muted">default</span>

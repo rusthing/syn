@@ -78,7 +78,7 @@ export function AssertEditor({
 
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <table className="w-full border-collapse text-[12px]">
+      <table className="w-full text-[12px] border-separate border-spacing-0 [&>tbody>tr>td]:border-t [&>tbody>tr>td]:border-line/70">
         <thead>
           <tr className="bg-sunken/70">
             <th className="w-[38%] px-2 py-1.5 text-left text-[10.5px] font-medium text-muted">取值路径</th>
@@ -101,7 +101,7 @@ export function AssertEditor({
               const childPrefix =
                 kind === "not" ? `${at}.not.all` : `${at}.${kind}`;
               return (
-                <tr key={i} className="border-t border-line/70">
+                <tr key={i}>
                   <td colSpan={colSpan} className="px-2 py-1.5">
                     <div className="rounded-md border border-accent/35 bg-accent-soft/25">
                       <div className="flex items-center gap-2 border-b border-accent/20 px-2 py-1">
@@ -150,7 +150,7 @@ export function AssertEditor({
             // scope 缺省是继承：继承成 status 时「取值路径」整列都不该填
             const effectiveScope = assert.scope ?? defaultScope;
             return (
-              <tr key={i} className={cn("border-t border-line/70", rowIssues.length > 0 && "bg-danger-soft/40")}>
+              <tr key={i} className={cn(rowIssues.length > 0 && "bg-danger-soft/40")}>
                 <td className="px-2 py-1.5">
                   <Input
                     value={assert.field ?? ""}

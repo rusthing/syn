@@ -490,7 +490,7 @@ export function DecisionTable({
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full min-w-[710px] border-collapse text-[11.5px]">
+        <table className="w-full min-w-[710px] text-[11.5px] border-separate border-spacing-0 [&>tbody>tr>td]:border-t [&>tbody>tr>td]:border-line/70">
           <thead>
             <tr className="bg-sunken/70 text-left text-[10.5px] text-muted">
               <th className="w-[190px] whitespace-nowrap px-2 py-1.5 font-medium">层级 · 语句 / 分支</th>
@@ -535,7 +535,6 @@ export function DecisionTable({
                     className={cn(
                       // 高亮跟着「概览里 hover 到哪条规则」瞬时切换：整行做颜色过渡
                       // 每次都要重算整行样式，指针在概览上扫一遍会明显掉帧
-                      "border-t border-line/70",
                       row.depth === 1 && "bg-sunken/40",
                       row.depth >= 2 && "bg-sunken/80 text-muted",
                       hasError && "!bg-danger-soft",
@@ -694,7 +693,7 @@ export function DecisionTable({
                     </td>
                   </tr>
                   {menu === addMenuId && isBody && (
-                    <tr className="border-t border-accent/25 bg-accent-soft/40">
+                    <tr className="bg-accent-soft/40">
                       <td colSpan={5} className="px-3 py-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[10.5px] text-ink-soft">往这个块里加，插在兜底语句之前：</span>
@@ -752,7 +751,7 @@ export function DecisionTable({
                     </tr>
                   )}
                   {editing === row.id && (
-                    <tr className="border-t border-line-strong bg-surface">
+                    <tr className="bg-surface">
                       <td colSpan={5} className="px-3 py-2">
                         <RowEditor
                           row={row}
