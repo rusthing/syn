@@ -11,7 +11,7 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Drawer";
 import { PanelState } from "@/components/ui/Panel";
 import { Switch } from "@/components/ui/Switch";
-import { PageHeader, StatCard } from "@/components/page";
+import { PageHeader, StatCard, StatCardRow } from "@/components/page";
 import { SpecTable, filterSpecRows, type SpecColumn } from "@/components/SpecTable";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/Toast";
@@ -175,6 +175,18 @@ export function DatasourcesPage() {
   const enabled = list.filter((d) => d.enabled).length;
   const connTotal = list.reduce((acc, d) => acc + d.maxConnections, 0);
 
+  // 「启用中」卡联动启用列筛选；再点一次取消。
+  const enabledFilter = columnFilters.enabled;
+  const enabledActive = enabledFilter?.kind === "boolean" && enabledFilter.value === "true";
+  const toggleEnabled = () => {
+    setColumnFilters((prev) => {
+      const next = { ...prev };
+      if (enabledActive) delete next.enabled;
+      else next.enabled = { kind: "boolean", value: "true" };
+      return next;
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -192,7 +204,7 @@ export function DatasourcesPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <StatCardRow storageKey="syn-datasources" title="数据源概览" cols="sm:grid-cols-3">
         <StatCard
           label="数据源总数"
           value={error && !data ? "—" : list.length}
@@ -204,8 +216,10 @@ export function DatasourcesPage() {
           label="启用中"
           value={error && !data ? "—" : enabled}
           suffix="个"
-          accent="success"
-          footer="停用后仍保留配置，不会被引用"
+          accent={enabledActive ? "success" : "default"}
+          active={enabledActive}
+          onPress={toggleEnabled}
+          footer={enabledActive ? "筛选中 · 再点一次取消" : "停用后仍保留配置，不会被引用"}
         />
         <StatCard
           label="连接池上限合计"
@@ -213,7 +227,7 @@ export function DatasourcesPage() {
           suffix="连接"
           footer="所有数据源 maxConnections 之和"
         />
-      </div>
+      </StatCardRow>
 
       <div className="flex min-h-0 flex-1 flex-col">
       {error && !isLoading && (

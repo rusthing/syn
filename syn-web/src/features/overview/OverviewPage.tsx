@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Panel, PanelHeader, PanelState, Skeleton } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/primitives";
-import { PageHeader, StatCard } from "@/components/page";
+import { PageHeader, StatCard, StatCardRow } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/syn-utils";
 import { formatDateTime, formatTime } from "@/lib/time";
@@ -88,7 +88,7 @@ export function OverviewPage() {
         </Panel>
       ) : data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCardRow storageKey="syn-overview" title="投递概览">
             <StatCard
               label="记录总数"
               value={data.total.toLocaleString()}
@@ -117,7 +117,7 @@ export function OverviewPage() {
               suffix="ms"
               footer={`重试 ${data.retriable.toLocaleString()} 条已交还 sink`}
             />
-          </div>
+          </StatCardRow>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <Panel>

@@ -4,7 +4,7 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Panel, PanelHeader, PanelState, Skeleton } from "@/components/ui/Panel";
 import { Switch } from "@/components/ui/Switch";
-import { PageHeader, StatCard } from "@/components/page";
+import { PageHeader, StatCard, StatCardRow } from "@/components/page";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/time";
@@ -34,6 +34,8 @@ export function SourcesPage() {
     source: null,
   });
   const [removing, setRemoving] = useState<SyncSource | null>(null);
+  /** 「异常抽取」卡联动：只看启用中但最近拉取报错的源 */
+  const [onlyStalled, setOnlyStalled] = useState(false);
 
   const list = data ?? [];
   const enabled = list.filter((s) => s.enabled).length;
@@ -56,6 +58,7 @@ export function SourcesPage() {
   const onPullError = (err: Error) => toast.error("拉取失败", err.message);
   const stalled = list.filter((s) => s.enabled && s.last_error).length;
   const totalRows = list.reduce((acc, s) => acc + (s.cursor?.rows_total ?? 0), 0);
+  const filteredList = onlyStalled ? list.filter((s) => s.enabled && s.last_error) : list;
 
   return (
     <>
@@ -74,17 +77,19 @@ export function SourcesPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <StatCardRow storageKey="syn-sources" title="抽取概览" cols="sm:grid-cols-3">
         <StatCard label="抽取总数" value={list.length} suffix={`/ ${enabled} 启用`} icon={<Radio className="size-4" />} />
         <StatCard label="累计行数" value={totalRows.toLocaleString()} suffix="行" icon={<DatabaseZap className="size-4" />} />
         <StatCard
           label="异常抽取"
           value={stalled}
           suffix="个"
-          accent={stalled > 0 ? "danger" : "default"}
-          footer="启用中但最近一次拉取报错"
+          accent={onlyStalled ? "danger" : stalled > 0 ? "danger" : "default"}
+          active={onlyStalled}
+          onPress={() => setOnlyStalled((prev) => !prev)}
+          footer={onlyStalled ? "筛选中 · 再点一次取消" : "启用中但最近一次拉取报错"}
         />
-      </div>
+      </StatCardRow>
 
       {isLoading ? (
         <div className="grid gap-3 xl:grid-cols-2">
@@ -106,7 +111,7 @@ export function SourcesPage() {
         </Panel>
       ) : (
         <div className="grid gap-3 xl:grid-cols-2">
-          {list.map((source) => (
+          {filteredList.map((source) => (
             <SourceCard
               key={source.id}
               source={source}
@@ -144,6 +149,11 @@ export function SourcesPage() {
                   </Button>
                 }
               />
+            </Panel>
+          )}
+          {onlyStalled && list.length > 0 && filteredList.length === 0 && (
+            <Panel className="xl:col-span-2">
+              <PanelState title="没有异常抽取" description="启用中的源最近一次拉取都正常" />
             </Panel>
           )}
         </div>

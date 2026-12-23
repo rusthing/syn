@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Field";
 import { PanelState } from "@/components/ui/Panel";
 import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Switch } from "@/components/ui/Switch";
-import { PageHeader, StatCard } from "@/components/page";
+import { PageHeader, StatCard, StatCardRow } from "@/components/page";
 import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/Toast";
@@ -235,6 +235,19 @@ export function TasksPage() {
     return { total: list.length, on: on.length, failing: failing.length, hit };
   }, [allTasks]);
 
+  // 「启用中」卡联动启用列筛选；再点一次取消。失败率 / 命中数是派生计算列，后端不可筛，保持静态。
+  const enabledFilter = columnFilters.enabled;
+  const enabledActive = enabledFilter?.kind === "boolean" && enabledFilter.value === "true";
+  const toggleEnabled = () => {
+    setPage(1);
+    setColumnFilters((prev) => {
+      const next = { ...prev };
+      if (enabledActive) delete next.enabled;
+      else next.enabled = { kind: "boolean", value: "true" };
+      return next;
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -257,7 +270,7 @@ export function TasksPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCardRow storageKey="syn-tasks" title="任务概览">
         <StatCard
           label="任务总数"
           value={stats.total}
@@ -269,8 +282,10 @@ export function TasksPage() {
           label="启用中"
           value={stats.on}
           suffix={`/ ${stats.total}`}
-          accent="success"
-          footer="停用的保留配置但不参与匹配"
+          accent={enabledActive ? "success" : "default"}
+          active={enabledActive}
+          onPress={toggleEnabled}
+          footer={enabledActive ? "筛选中 · 再点一次取消" : "停用的保留配置但不参与匹配"}
         />
         <StatCard
           label="失败率偏高"
@@ -285,7 +300,7 @@ export function TasksPage() {
           suffix="条"
           footer="所有任务合计；同一记录扇出会重复计数"
         />
-      </div>
+      </StatCardRow>
 
       <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col">
