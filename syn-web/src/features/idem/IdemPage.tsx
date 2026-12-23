@@ -159,9 +159,6 @@ export function IdemPage() {
               }}
             />
           </div>
-          {dup > 0 && (
-            <span className="ml-auto text-[11.5px] text-warn">本页重复命中 {dup} 条</span>
-          )}
         </div>
 
         {error && !isLoading && (
@@ -196,6 +193,7 @@ export function IdemPage() {
             setPage(1);
             setColumnFilters(next);
           }}
+          footerStats={dup > 0 ? <span className="text-warn">本页重复命中 {dup} 条</span> : null}
           pagination={{
             current: page,
             pageSize: PAGE_SIZE,
