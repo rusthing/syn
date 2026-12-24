@@ -25,10 +25,11 @@
 //!
 //! ## 已知边界
 //!
-//! 绑定值按字符串 / 数值 / 布尔 / JSON 文本传入，**几何 / 二进制列不能直接写**
-//! （PostGIS 的 `geometry` 没有从文本的隐式输入）。这类字段走 HTTP 接口，或者在
-//! 下游建一个把 WKT 转成 geometry 的视图 —— 不要在映射里塞 `::geometry` 这类片段，
-//! 那等于把 SQL 拼接重新引进来。
+//! 绑定值按字符串 / 数值 / 布尔 / JSON 文本传入。PostgreSQL 的 `USER-DEFINED`
+//! 列目前只识别 PostGIS 的 `geometry` / `geography`：内省取 `udt_name`，占位符
+//! 自动补 `::geometry` / `::geography`，映射值传 WKT/WKB 文本即可。**二进制列
+//! 仍不能直接写**（`bytea` 参数按文本编码，不能替代二进制输入）。不要在映射里
+//! 手写 `::geometry` 这类片段，类型适配只能在列内省层完成。
 
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, Condition};
@@ -201,7 +202,9 @@ impl DbSinks {
                 // 「Any driver does not support the Postgres type Name」，
                 // 让每一次 PG 直写都止步于读列信息。这里显式转成 text。
                 sqlx::query(
-                    "select column_name::text as column_name, data_type::text as data_type
+                    "select column_name::text as column_name,
+                            case when data_type = 'USER-DEFINED' then udt_name::text
+                                 else data_type::text end as data_type
                      from information_schema.columns
                      where table_schema = $1 and table_name = $2",
                 )
@@ -654,6 +657,8 @@ fn pg_cast_suffix(data_type: &str) -> String {
         "json" | "jsonb" => "::jsonb",
         "uuid" => "::uuid",
         "bytea" => "::bytea",
+        "geometry" => "::geometry",
+        "geography" => "::geography",
         _ => "",
     };
     cast.to_string()
@@ -900,6 +905,7 @@ mod tests {
     fn pg_type_mapping_covers_common_types() {
         assert_eq!(pg_cast_suffix("bigint"), "::int8");
         assert_eq!(pg_cast_suffix("timestamp with time zone"), "::timestamptz");
+        assert_eq!(pg_cast_suffix("geometry"), "::geometry");
         assert_eq!(pg_cast_suffix("bad_type"), "");
     }
 
