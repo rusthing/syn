@@ -37,7 +37,7 @@ use sqlx::Row;
 use sqlx_core::any::AnyPool;
 use std::collections::HashMap;
 use std::sync::LazyLock;
-use syn_api::{DbEngine, DbTarget, OnConflict, Op};
+use syn_api::{DbEngine, DbTarget, OnConflict, OnMissing, Op};
 use syn_core::{DbError, DbWriter};
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
@@ -338,6 +338,15 @@ impl DbWriter for DbSinks {
                 ));
             }
         }
+        if op != Op::D
+            && let Some(vc) = &target.version_column
+            && !row.contains_key(vc)
+        {
+            return Err(DbError::fatal(
+                "DB_VERSION_MISSING",
+                format!("版本守卫列 {vc} 不在映射结果里：无法比较新旧版本"),
+            ));
+        }
 
         let cols = bind_columns(target, op, row);
         let sql = build_sql(target, op, row, engine, &columns)?;
@@ -363,13 +372,29 @@ impl DbWriter for DbSinks {
 /// 占位符顺序必须与 [`build_sql`] 完全一致：upsert 按行内列名字典序，删除**只按冲突键**
 /// 的顺序。删除语句只有一个 `where id = $1`，若还照整行绑，`$1` 拿到的就是字典序第一列
 /// （通常是 create_ms），删的是 `id = create_ms`，一行都删不掉却报成功。
-fn bind_columns<'a>(
-    target: &'a DbTarget,
-    op: Op,
-    row: &'a Map<String, Value>,
-) -> Vec<&'a String> {
+fn bind_columns<'a>(target: &'a DbTarget, op: Op, row: &'a Map<String, Value>) -> Vec<&'a String> {
     if op == Op::D {
         return target.key.iter().collect();
+    }
+    if target.on_missing == OnMissing::Skip {
+        // 只更新已有行：set 非键列（字典序） → where 键（配置顺序） → 版本比较值
+        let mut cols: Vec<&String> = row
+            .keys()
+            .filter(|c| !target.key.iter().any(|k| k == *c))
+            .collect();
+        cols.sort();
+        let mut ordered = cols;
+        for key in &target.key {
+            if let Some(col) = row.keys().find(|c| *c == key) {
+                ordered.push(col);
+            }
+        }
+        if let Some(vc) = &target.version_column {
+            if let Some(col) = row.keys().find(|c| *c == vc) {
+                ordered.push(col);
+            }
+        }
+        return ordered;
     }
     let mut cols: Vec<&String> = row.keys().collect();
     cols.sort();
@@ -416,6 +441,56 @@ fn build_sql(
         return Ok(format!("delete from {table} where {on}"));
     }
 
+    // 只更新已有行（on_missing=skip）：不发 insert，直接按冲突键 update；
+    // 带版本守卫时追加 `coalesce(版本列, 0) < 传入版本`，旧事件/回环 0 行静默结束。
+    if target.on_missing == OnMissing::Skip {
+        let updates = cols
+            .iter()
+            .filter(|c| !target.key.iter().any(|k| k.as_str() == c.as_str()))
+            .collect::<Vec<_>>();
+        if updates.is_empty() {
+            return Err(DbError::fatal(
+                "DB_NO_UPDATE_COLUMNS",
+                "on_missing=skip 时映射里至少要有键列以外的一列可供更新",
+            ));
+        }
+        let mut idx = 0usize;
+        let mut set = Vec::with_capacity(updates.len());
+        for c in &updates {
+            idx += 1;
+            set.push(format!(
+                "{q} = {p}{cast}",
+                q = quote(c),
+                p = param_placeholder(engine, idx),
+                cast = cast(c)
+            ));
+        }
+        let mut wheres = Vec::with_capacity(target.key.len() + 1);
+        for k in &target.key {
+            idx += 1;
+            wheres.push(format!(
+                "{q} = {p}{cast}",
+                q = quote(k),
+                p = param_placeholder(engine, idx),
+                cast = cast(k)
+            ));
+        }
+        if let Some(vc) = &target.version_column {
+            idx += 1;
+            wheres.push(format!(
+                "coalesce({q}, 0) < {p}{cast}",
+                q = quote(vc),
+                p = param_placeholder(engine, idx),
+                cast = cast(vc)
+            ));
+        }
+        return Ok(format!(
+            "update {table} set {} where {}",
+            set.join(", "),
+            wheres.join(" and ")
+        ));
+    }
+
     // 占位符：PG / SQLite 用 $n，MySQL 用 ?；PG 补上按列类型的转换后缀
     let placeholders = cols
         .iter()
@@ -430,6 +505,21 @@ fn build_sql(
         })
         .collect::<Vec<_>>()
         .join(", ");
+
+    if target.version_column.is_some() && target.on_conflict != OnConflict::Update {
+        return Err(DbError::fatal(
+            "DB_VERSION_CONFLICT",
+            "version_column 只支持 on_conflict=update：只有覆盖写才需要比较新旧版本",
+        ));
+    }
+
+    // PG / SQLite 的版本守卫在 DO UPDATE SET 里要引用已有行，给目标表挂一个固定别名
+    let old_alias = quote("_old");
+    let insert_target = if target.version_column.is_some() && dialect.supports_on_conflict() {
+        format!("{table} as {old_alias}")
+    } else {
+        table.clone()
+    };
 
     let conflict = match target.on_conflict {
         OnConflict::Error => String::new(),
@@ -452,26 +542,11 @@ fn build_sql(
                 .iter()
                 .filter(|c| !target.key.iter().any(|k| k.as_str() == c.as_str()))
                 .collect::<Vec<_>>();
-            if dialect.supports_on_conflict() {
-                let set = updates
-                    .iter()
-                    .map(|c| format!("{q} = excluded.{q}", q = quote(c)))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+            if updates.is_empty() {
                 // 全是键列时没有可更新的列，退化成 do nothing（否则 PG 报语法错）
-                if set.is_empty() {
+                if dialect.supports_on_conflict() {
                     "on conflict (...) do nothing".to_string()
                 } else {
-                    format!("on conflict ({keys}) do update set {set}")
-                }
-            } else {
-                // MySQL：on duplicate key update 非键列 = values(列)
-                let set = updates
-                    .iter()
-                    .map(|c| format!("{q} = values({q})", q = quote(c)))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                if set.is_empty() {
                     "on duplicate key update ".to_string()
                         + &target
                             .key
@@ -479,15 +554,57 @@ fn build_sql(
                             .map(|k| format!("{q} = {q}", q = quote(k)))
                             .collect::<Vec<_>>()
                             .join(", ")
+                }
+            } else if let Some(vc) = &target.version_column {
+                let qvc = quote(vc);
+                if dialect.supports_on_conflict() {
+                    // PG / SQLite：excluded 版本 > 已有行版本（NULL 当 0）才覆盖其余列
+                    let cond = format!("excluded.{qvc} > coalesce({old_alias}.{qvc}, 0)");
+                    let set = updates
+                        .iter()
+                        .map(|c| {
+                            let q = quote(c);
+                            format!(
+                                "{q} = case when {cond} then excluded.{q} else {old_alias}.{q} end"
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!("on conflict ({keys}) do update set {set}")
                 } else {
+                    // MySQL：on duplicate key update 每列用 if(版本比较, 新值, 旧值)
+                    let cond = format!("values({qvc}) > coalesce({qvc}, 0)");
+                    let set = updates
+                        .iter()
+                        .map(|c| {
+                            let q = quote(c);
+                            format!("{q} = if({cond}, values({q}), {q})")
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
                     format!("on duplicate key update {set}")
                 }
+            } else if dialect.supports_on_conflict() {
+                let set = updates
+                    .iter()
+                    .map(|c| format!("{q} = excluded.{q}", q = quote(c)))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("on conflict ({keys}) do update set {set}")
+            } else {
+                // MySQL：on duplicate key update 非键列 = values(列)
+                let set = updates
+                    .iter()
+                    .map(|c| format!("{q} = values({q})", q = quote(c)))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("on duplicate key update {set}")
             }
         }
     };
 
     Ok(format!(
-        "insert into {table} ({col_list}) values ({placeholders}) {conflict}"
+        "insert into {insert_target} ({col_list}) values ({placeholders}) {conflict}"
     ))
 }
 
@@ -607,6 +724,8 @@ mod tests {
             table: "public.dtw_person".into(),
             key: key.iter().map(|k| k.to_string()).collect(),
             on_conflict,
+            on_missing: OnMissing::Insert,
+            version_column: None,
         }
     }
 
@@ -767,7 +886,14 @@ mod tests {
         assert_eq!(cols, vec![&"id".to_string()]);
         // upsert 相反：整行按字典序，与 values 列表一一对应
         let cols = bind_columns(&target, Op::C, &m);
-        assert_eq!(cols, vec![&"create_ms".to_string(), &"id".to_string(), &"mobile".to_string()]);
+        assert_eq!(
+            cols,
+            vec![
+                &"create_ms".to_string(),
+                &"id".to_string(),
+                &"mobile".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -790,6 +916,83 @@ mod tests {
         assert!(sql.contains("values (?, ?, ?)"));
         assert!(sql.contains(
             "on duplicate key update `name` = values(`name`), `updated_at` = values(`updated_at`)"
+        ));
+    }
+
+    fn mysql_guarded() -> DbTarget {
+        DbTarget {
+            datasource: "adm".into(),
+            table: "ADM_USER".into(),
+            key: vec!["ID".into()],
+            on_conflict: OnConflict::Update,
+            on_missing: OnMissing::Skip,
+            version_column: Some("UPDATE_TIMESTAMP".into()),
+        }
+    }
+
+    fn mysql_row() -> Map<String, Value> {
+        let mut m = Map::new();
+        m.insert("ID".into(), serde_json::json!(1001));
+        m.insert("NAME".into(), serde_json::json!("张三"));
+        m.insert(
+            "UPDATE_TIMESTAMP".into(),
+            serde_json::json!(1798000000000i64),
+        );
+        m
+    }
+
+    #[test]
+    fn update_only_with_version_guards_where() {
+        let target = mysql_guarded();
+        let sql = build_sql(&target, Op::U, &mysql_row(), DbEngine::Mysql, &no_casts()).unwrap();
+        assert_eq!(
+            sql,
+            "update `ADM_USER` set `NAME` = ?, `UPDATE_TIMESTAMP` = ? where `ID` = ? and coalesce(`UPDATE_TIMESTAMP`, 0) < ?"
+        );
+        // 绑定顺序必须与占位符一致：set 非键列 → where 键 → 版本比较值
+        let row = mysql_row();
+        let cols = bind_columns(&target, Op::U, &row);
+        let names: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["NAME", "UPDATE_TIMESTAMP", "ID", "UPDATE_TIMESTAMP"]
+        );
+    }
+
+    #[test]
+    fn mysql_upsert_with_version_guards_each_column() {
+        let mut target = mysql_guarded();
+        target.on_missing = OnMissing::Insert;
+        let sql = build_sql(&target, Op::U, &mysql_row(), DbEngine::Mysql, &no_casts()).unwrap();
+        assert!(sql.starts_with("insert into `ADM_USER` (`ID`, `NAME`, `UPDATE_TIMESTAMP`)"));
+        assert!(sql.contains(
+            "`UPDATE_TIMESTAMP` = if(values(`UPDATE_TIMESTAMP`) > coalesce(`UPDATE_TIMESTAMP`, 0), values(`UPDATE_TIMESTAMP`), `UPDATE_TIMESTAMP`)"
+        ));
+        assert!(sql.contains(
+            "`NAME` = if(values(`UPDATE_TIMESTAMP`) > coalesce(`UPDATE_TIMESTAMP`, 0), values(`NAME`), `NAME`)"
+        ));
+    }
+
+    #[test]
+    fn pg_upsert_with_version_uses_existing_row_alias() {
+        let mut target = t(&["id"], OnConflict::Update);
+        target.table = "public.dtw_person".into();
+        target.version_column = Some("updated_at".into());
+        let mut m = mysql_row();
+        m.remove("ID");
+        m.remove("NAME");
+        m.remove("UPDATE_TIMESTAMP");
+        m.insert("id".into(), serde_json::json!(1));
+        m.insert("updated_at".into(), serde_json::json!(2));
+        let sql = build_sql(&target, Op::U, &m, DbEngine::Postgres, &no_casts()).unwrap();
+        assert!(
+            sql.contains(
+                "insert into \"public\".\"dtw_person\" as \"_old\" (\"id\", \"updated_at\")"
+            ),
+            "{sql}"
+        );
+        assert!(sql.contains(
+            "\"updated_at\" = case when excluded.\"updated_at\" > coalesce(\"_old\".\"updated_at\", 0)"
         ));
     }
 }

@@ -213,7 +213,19 @@ pub async fn execute_db<D: DbWriter + ?Sized>(
     if prepared.op == Op::D {
         if let Some(before) = record.get("before").and_then(Value::as_object) {
             for key in &target.key {
-                if let Some(v) = before.get(key).filter(|v| !v.is_null()) {
+                // PG 的 Debezium 记录字段名恒为小写，而 MySQL 目标表常是大写列名
+                // （如 `ADM_USER.ID`）：先按配置里的真实列名找，找不到再忽略大小写兜一次，
+                // 否则删除永远命中不了 `before`，还会误报 DB_KEY_MISSING。
+                let value = before
+                    .get(key)
+                    .or_else(|| {
+                        before
+                            .iter()
+                            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+                            .map(|(_, v)| v)
+                    })
+                    .filter(|v| !v.is_null());
+                if let Some(v) = value {
                     row.insert(key.clone(), v.clone());
                 }
             }
@@ -957,6 +969,25 @@ mod tests {
         let (_, _, op, row) = db.last.lock().unwrap().clone().unwrap();
         assert_eq!(op, Op::D);
         assert_eq!(row.get("id"), Some(&serde_json::json!(8821)));
+    }
+
+    #[tokio::test]
+    async fn db_delete_key_from_before_matches_ignore_ascii_case() {
+        // PG 的 Debezium before 字段恒为小写（id），MySQL 目标表列名常为大写（ID）：
+        // 删除时要忽略大小写从 before 取键，否则永远 DB_KEY_MISSING。
+        let db = MockDb::new(1);
+        let mut spec = db_spec();
+        spec.target.key = vec!["ID".into()];
+        let record = serde_json::json!({
+            "op": "d",
+            "before": {"id": 8821_i64},
+            "after": null
+        });
+        let ex = execute_db(&spec, &record, &db).await;
+        assert_eq!(ex.verdict, Verdict::Success);
+        let (_, _, op, row) = db.last.lock().unwrap().clone().unwrap();
+        assert_eq!(op, Op::D);
+        assert_eq!(row.get("ID"), Some(&serde_json::json!(8821)));
     }
 
     #[tokio::test]

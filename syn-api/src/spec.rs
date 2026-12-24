@@ -123,14 +123,27 @@ pub enum OnConflict {
     Error,
 }
 
+/// # 目标不存在时（DB 直写）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OnMissing {
+    /// 按 `on_conflict` 插入/覆盖（默认，原行为）
+    #[default]
+    Insert,
+    /// 只更新已有行：目标表没有该冲突键时不插入，影响 0 行
+    ///
+    /// 反向同步用：只把变更回写到下游已有的镜像行，不把源端种子/新建数据补造进下游。
+    Skip,
+}
+
 /// # 下游目标
 ///
 /// `kind = http` 时只有 `service` / `base`，`service` 只作为服务发现/配置的键，
 /// **不拼成 URL**；真正的 host 由执行器按环境解析，这样同一份配置在开发和线上都成立。
 ///
-/// `kind = db` 时只有 `datasource` / `table` / `key` / `on_conflict`：
-/// 表名与列名走白名单（启动时从 `information_schema` 读），值一律绑参数，
-/// 绝不拼接 SQL 片段。
+/// `kind = db` 时只有 `datasource` / `table` / `key` / `on_conflict` / `on_missing` /
+/// `version_column`：表名与列名走白名单（启动时从 `information_schema` 读），
+/// 值一律绑参数，绝不拼接 SQL 片段。
 ///
 /// 两种形态共用一个结构而不是拆成 enum，是为了让「改投递方式」只改一个 `kind`
 /// 字段 —— 拆 enum 会让 `<` 之外的字段全部消失，编辑器的表单也得多一套。
@@ -158,6 +171,13 @@ pub struct Target {
     /// 冲突处理方式
     #[serde(default)]
     pub on_conflict: OnConflict,
+    /// 目标行不存在时（`kind = db`）：默认 `insert`；`skip` 只更新已有行
+    #[serde(default)]
+    pub on_missing: OnMissing,
+    /// 版本守卫列（`kind = db`）：仅当传入值 > 目标行当前值（NULL 按 0）才更新；
+    /// 相等/更旧影响 0 行。用于双向同步把「同版本回环/旧事件重放」静默挡掉。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_column: Option<String>,
 }
 
 impl Default for Target {
@@ -170,6 +190,8 @@ impl Default for Target {
             table: None,
             key: Vec::new(),
             on_conflict: OnConflict::Update,
+            on_missing: OnMissing::Insert,
+            version_column: None,
         }
     }
 }
@@ -188,6 +210,10 @@ pub struct DbTarget {
     pub key: Vec<String>,
     /// 冲突处理方式
     pub on_conflict: OnConflict,
+    /// 目标不存在时：插入或只更新已有行
+    pub on_missing: OnMissing,
+    /// 版本守卫列
+    pub version_column: Option<String>,
 }
 
 impl Target {
@@ -210,11 +236,23 @@ impl Target {
         if !self.key.iter().all(|k| is_ident(k)) {
             return None;
         }
+        let version_column = self
+            .version_column
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty());
+        if let Some(vc) = version_column
+            && !is_ident(vc)
+        {
+            return None;
+        }
         Some(DbTarget {
             datasource: datasource.to_string(),
             table: table.to_string(),
             key: self.key.clone(),
             on_conflict: self.on_conflict,
+            on_missing: self.on_missing,
+            version_column: version_column.map(str::to_string),
         })
     }
 }
@@ -856,6 +894,47 @@ impl TaskSpec {
                         ));
                     }
                 }
+                if self.target.on_missing == OnMissing::Skip
+                    && self.target.on_conflict != OnConflict::Update
+                {
+                    issues.push(SpecIssue::new(
+                        "target.on_missing",
+                        SpecIssueKind::Conflict,
+                        "on_missing=skip（只更新已有行）只支持 on_conflict=update",
+                    ));
+                }
+                if let Some(vc) = self.target.version_column.as_deref() {
+                    let vc = vc.trim();
+                    if !is_ident(vc) {
+                        issues.push(SpecIssue::new(
+                            "target.version_column",
+                            SpecIssueKind::Invalid,
+                            "版本守卫列只能是字母（大小写）/数字/下划线",
+                        ));
+                    } else {
+                        if self.target.on_conflict != OnConflict::Update {
+                            issues.push(SpecIssue::new(
+                                "target.version_column",
+                                SpecIssueKind::Conflict,
+                                "版本守卫只支持 on_conflict=update：覆盖时才需要比较新旧版本",
+                            ));
+                        }
+                        if !self.mapping.rows.iter().any(|r| r.to == vc) {
+                            issues.push(SpecIssue::new(
+                                "target.version_column",
+                                SpecIssueKind::Missing,
+                                format!("版本守卫列 {vc} 必须出现在映射里（传入值才能与目标比较）"),
+                            ));
+                        }
+                        if self.target.key.iter().any(|k| k == vc) {
+                            issues.push(SpecIssue::new(
+                                "target.version_column",
+                                SpecIssueKind::Conflict,
+                                "版本守卫列不能同时是冲突键",
+                            ));
+                        }
+                    }
+                }
             }
         }
 
@@ -884,14 +963,7 @@ impl TaskSpec {
     ) {
         let mut count = 0usize;
         for (i, c) in conds.iter().enumerate() {
-            validate_condition(
-                &format!("{path}[{i}]"),
-                c,
-                default,
-                0,
-                &mut count,
-                issues,
-            );
+            validate_condition(&format!("{path}[{i}]"), c, default, 0, &mut count, issues);
         }
     }
 
@@ -1307,10 +1379,7 @@ impl TaskSpec {
                 }
             }
             Rule::Switch {
-                on,
-                cases,
-                default,
-                ..
+                on, cases, default, ..
             } => {
                 if on.trim().is_empty() {
                     issues.push(SpecIssue::new(
@@ -1497,9 +1566,7 @@ fn validate_assert(at: &str, a: &Assert, default: Scope, issues: &mut Vec<SpecIs
 /// any / not 可能恒假，放进末条就等于没有兜底。
 fn is_fallback_condition(c: &Condition) -> bool {
     match c {
-        Condition::Assert(a) => {
-            a.field.is_none() && matches!(a.op, Operator::In | Operator::Eq)
-        }
+        Condition::Assert(a) => a.field.is_none() && matches!(a.op, Operator::In | Operator::Eq),
         Condition::All(g) => !g.all.is_empty() && g.all.iter().all(is_fallback_condition),
         Condition::Any(_) | Condition::Not(_) => false,
     }
@@ -1508,9 +1575,7 @@ fn is_fallback_condition(c: &Condition) -> bool {
 impl Mapping {
     /// 空映射
     pub fn empty() -> Self {
-        Self {
-            rows: Vec::new(),
-        }
+        Self { rows: Vec::new() }
     }
 }
 
@@ -1635,8 +1700,9 @@ mod tests {
         let spec: TaskSpec = serde_json::from_value(v).unwrap();
         let err = spec.validate().unwrap_err();
         assert!(
-            err.iter()
-                .any(|i| i.path == "rules[0].branches[0].then" && i.message.contains("必然给出结论")),
+            err.iter().any(
+                |i| i.path == "rules[0].branches[0].then" && i.message.contains("必然给出结论")
+            ),
             "嵌套块缺兜底要定位到 then：{err:?}"
         );
     }
@@ -1775,11 +1841,12 @@ mod tests {
             "scope": "status", "assert": [{"any": []}], "verdict": "fatal"
         }]);
         let spec: TaskSpec = serde_json::from_value(v.clone()).unwrap();
-        assert!(spec
-            .validate()
-            .unwrap_err()
-            .iter()
-            .any(|i| i.message.contains("至少要有一条")));
+        assert!(
+            spec.validate()
+                .unwrap_err()
+                .iter()
+                .any(|i| i.message.contains("至少要有一条"))
+        );
 
         let mut nested = json!({"op": "eq", "value": 200});
         for _ in 0..MAX_CONDITION_DEPTH + 2 {
@@ -1787,11 +1854,12 @@ mod tests {
         }
         v["outcomes"] = json!([{"scope": "status", "assert": [nested], "verdict": "fatal"}]);
         let spec: TaskSpec = serde_json::from_value(v).unwrap();
-        assert!(spec
-            .validate()
-            .unwrap_err()
-            .iter()
-            .any(|i| i.message.contains("8 层")));
+        assert!(
+            spec.validate()
+                .unwrap_err()
+                .iter()
+                .any(|i| i.message.contains("8 层"))
+        );
     }
 
     /* ------------------------------ db 直写 ------------------------------ */
@@ -1847,10 +1915,7 @@ mod tests {
         });
         let spec: TaskSpec = serde_json::from_value(bad).unwrap();
         let err = spec.validate().unwrap_err();
-        assert!(
-            err.iter().any(|i| i.path == "target.table"),
-            "{err:?}"
-        );
+        assert!(err.iter().any(|i| i.path == "target.table"), "{err:?}");
     }
 
     #[test]
@@ -1976,7 +2041,11 @@ mod tests {
             {"scope": "status", "assert": [{"op": "in", "value": [200]}], "verdict": "success"}
         ]);
         let spec: TaskSpec = serde_json::from_value(v).unwrap();
-        assert!(spec.validate().is_ok(), "{:?}", spec.validate().unwrap_err());
+        assert!(
+            spec.validate().is_ok(),
+            "{:?}",
+            spec.validate().unwrap_err()
+        );
     }
 
     #[test]
