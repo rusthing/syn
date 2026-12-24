@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { orderByParam } from "@/lib/table-sort";
 import { Link, useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -28,7 +29,7 @@ const PAGE_SIZE = 25;
 export function DeliveriesPage() {
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
   const [colFilters, setColFilters] = useState<ColumnFilterValues>({});
   const [selected, setSelected] = useState<Delivery | null>(null);
   const navigate = useNavigate();
@@ -155,10 +156,10 @@ export function DeliveriesPage() {
       keyword: debounced.trim() || undefined,
       pageNum: page,
       pageSize: PAGE_SIZE,
-      _orderBy: sort ? `${sort.field}:${sort.dir}` : undefined,
+      _orderBy: sorts.length > 0 ? orderByParam(sorts, "") : undefined,
     }),
     // columns 由本地数据派生，随 tasks 或语言变化重建；筛选/排序/分页才是真正的查询输入
-    [columns, colFilters, debounced, page, sort],
+    [columns, colFilters, debounced, page, sorts],
   );
 
   const { data, isLoading, error, refetch, isSuccess, isPlaceholderData } = useDeliveries(query);
@@ -198,8 +199,8 @@ export function DeliveriesPage() {
           rowKey="id"
           loading={isLoading}
           onReload={() => void refetch()}
-          sort={sort}
-          onSortChange={(next) => { setPage(1); setSort(next); }}
+          sorts={sorts}
+          onSortsChange={(next) => { setPage(1); setSorts(next); }}
           columnFilters={colFilters}
           onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
           toolbarLeft={

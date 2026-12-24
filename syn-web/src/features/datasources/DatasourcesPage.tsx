@@ -43,9 +43,9 @@ export function DatasourcesPage() {
   });
   const [removing, setRemoving] = useState<DatasourceInfo | null>(null);
   /** 数据源是全量列表（没有分页参数），排序在本地做 */
-  const [sort, setSort] = useState<SortState | null>(null);
+  const [sorts, setSorts] = useState<SortState[]>([]);
 
-  const list = sortRows<DatasourceInfo>(data ?? [], sort, (field, row) => {
+  const list = sortRows<DatasourceInfo>(data ?? [], sorts, (field, row) => {
     if (field === "update_ms") return row.update_ms ?? null;
     if (field === "maxConnections") return row.maxConnections;
     if (field === "enabled") return row.enabled;
@@ -257,8 +257,8 @@ export function DatasourcesPage() {
           return (row as unknown as Record<string, unknown>)[key];
         })}
         loading={isLoading}
-        sort={sort}
-        onSortChange={setSort}
+        sorts={sorts}
+        onSortsChange={setSorts}
         sortFields={SORT_FIELDS}
         locale={{ emptyText: "还没有数据源。点右上角「新增数据源」建一个。" }}
       />

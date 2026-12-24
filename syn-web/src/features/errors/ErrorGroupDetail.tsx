@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
-import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import { orderByParam } from "@/lib/table-sort";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { Button } from "@/components/ui/Button";
 import { PanelState, Skeleton } from "@/components/ui/Panel";
@@ -48,19 +49,20 @@ export function ErrorGroupDetail({
   const [eventPage, setEventPage] = useState(1);
   /** 组内实例的列筛选：随分页请求下发，切换问题组时清空。 */
   const [instanceFilters, setInstanceFilters] = useState<ColumnFilterValues>({});
-  const [instanceSort, setInstanceSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [instanceSorts, setInstanceSorts] = useState<SpecSort[]>([]);
 
   useEffect(() => {
     setInstancePage(1);
     setInstance(null);
     setEventPage(1);
     setInstanceFilters({});
-    setInstanceSort(null);
+    setInstanceSorts([]);
   }, [group?.id]);
 
   const instanceColumns: SpecColumn<ErrorInstance>[] = [
     {
       key: "record",
+      dataIndex: "record",
       title: "记录 / 实例",
       sortable: true,
       filter: { field: "record_key", type: "text", placeholder: "记录键" },
@@ -75,6 +77,7 @@ export function ErrorGroupDetail({
     },
     {
       key: "failures",
+      dataIndex: "failures",
       title: "组内失败",
       align: "right",
       className: "font-mono text-[11px]",
@@ -84,6 +87,7 @@ export function ErrorGroupDetail({
     },
     {
       key: "last",
+      dataIndex: "last",
       title: "最近失败",
       className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
       sortable: true,
@@ -92,6 +96,7 @@ export function ErrorGroupDetail({
     },
     {
       key: "state",
+      dataIndex: "state",
       title: "恢复状态",
       sortable: true,
       filter: { field: "recovery_state", type: "text", required: true, options: INSTANCE_RECOVERY_OPTIONS },
@@ -102,7 +107,7 @@ export function ErrorGroupDetail({
   const instancesQuery = useErrorInstances(group?.id, {
     pageNum: instancePage,
     pageSize: PAGE_SIZE,
-    _orderBy: instanceSort ? `${INSTANCE_SORT_FIELDS[instanceSort.key]}:${instanceSort.dir}` : "last_failure_ms:desc",
+    _orderBy: orderByParam(instanceSorts, "last_failure_ms:desc"),
     ...specColumnFilterParams(instanceColumns, instanceFilters, INSTANCE_SORT_FIELDS),
   });
   const eventsQuery = useErrorEvents(instance?.id, {
@@ -194,10 +199,10 @@ export function ErrorGroupDetail({
                 rowClassName={(item) => cn(item.id === instance?.id && "bg-accent-soft/60")}
                 onRow={(item) => ({ onClick: () => { setInstance(item); setEventPage(1); } })}
                 sortFields={INSTANCE_SORT_FIELDS}
-                sort={instanceSort ? { field: instanceSort.key, dir: instanceSort.dir } : null}
-                onSortChange={(next) => {
+                sorts={instanceSorts}
+                onSortsChange={(next) => {
                   setInstancePage(1);
-                  setInstanceSort(next ? { key: next.field, dir: next.dir } : null);
+                  setInstanceSorts(next);
                 }}
                 columnFilters={instanceFilters}
                 onColumnFiltersChange={(next) => {

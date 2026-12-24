@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { orderByParam } from "@/lib/table-sort";
 import { useNavigate } from "react-router-dom";
 import { FlaskConical, Pencil, Plus, Search, Trash2, Workflow } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -45,7 +46,7 @@ export function TasksPage() {
   const [editing, setEditing] = useState<SyncTask | null>(null);
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<SyncTask | null>(null);
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [sorts, setSorts] = useState<{ field: string; dir: "asc" | "desc" }[]>([]);
 
   const debounced = useDebounced(keyword, 250);
   const navigate = useNavigate();
@@ -220,7 +221,7 @@ export function TasksPage() {
     _page: page,
     _size: PAGE_SIZE,
     _keyword: debounced.trim() || undefined,
-    _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
+    _orderBy: sorts.length > 0 ? orderByParam(sorts, "") : undefined,
     ...specColumnFilterParams(columns, columnFilters, SORT_FIELDS),
   };
 
@@ -340,10 +341,10 @@ export function TasksPage() {
           columns={columns}
           dataSource={rows}
           loading={isLoading}
-          sort={sort ? { field: sort.key, dir: sort.dir } : null}
-          onSortChange={(next) => {
+          sorts={sorts}
+          onSortsChange={(next) => {
             setPage(1);
-            setSort(next ? { key: next.field, dir: next.dir } : null);
+            setSorts(next);
           }}
           sortFields={SORT_FIELDS}
           columnFilters={columnFilters}

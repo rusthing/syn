@@ -4,7 +4,8 @@ import { PageHeader } from "@/components/page";
 import { Button, Input, ResetFiltersButton } from "@/components/ui/primitives";
 import { Panel, PanelState } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
-import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import { orderByParam } from "@/lib/table-sort";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { Badge } from "@/components/ui/Badge";
 import { useErrorGroups, useErrorOverview, useSourceRuns } from "@/hooks/use-error-analysis";
@@ -91,8 +92,8 @@ export function ErrorAnalysisPage() {
   /** 表头列筛选：与分页、排序一起下发，页面不再对一页数据做本地过滤。 */
   const [groupFilters, setGroupFilters] = useState<ColumnFilterValues>({});
   const [runFilters, setRunFilters] = useState<ColumnFilterValues>({});
-  const [groupSort, setGroupSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const [runSort, setRunSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [groupSorts, setGroupSorts] = useState<SpecSort[]>([]);
+  const [runSorts, setRunSorts] = useState<SpecSort[]>([]);
   const [refreshingEvent, setRefreshingEvent] = useState(false);
   const runPage = params.runPage;
   const rangeError = analysisRangeError(params);
@@ -128,6 +129,7 @@ export function ErrorAnalysisPage() {
   const groupColumns: SpecColumn<ErrorGroup>[] = [
     {
       key: "problem",
+      dataIndex: "problem",
       title: "问题 / 错误码",
       sortable: true,
       filter: { field: "code", type: "text", required: true, placeholder: "错误码" },
@@ -163,6 +165,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "stage",
+      dataIndex: "stage",
       title: "阶段",
       sortable: true,
       filter: { field: "stage", type: "text", required: true, options: STAGE_OPTIONS },
@@ -176,6 +179,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "counts",
+      dataIndex: "counts",
       title: "事件 / 实例",
       width: 130,
       align: "right",
@@ -192,6 +196,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "recovery",
+      dataIndex: "recovery",
       title: "恢复状态",
       sortable: true,
       filter: { field: "recovery_state", type: "text", required: true, options: RECOVERY_OPTIONS },
@@ -206,6 +211,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "last",
+      dataIndex: "last",
       title: "最近发生",
       width: 150,
       className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
@@ -232,6 +238,7 @@ export function ErrorAnalysisPage() {
   const runColumns: SpecColumn<SourceRun>[] = [
     {
       key: "source",
+      dataIndex: "source",
       title: "抽取源",
       sortable: true,
       filter: { field: "source_name", type: "text", required: true, placeholder: "抽取源" },
@@ -249,6 +256,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "status",
+      dataIndex: "status",
       title: "状态",
       sortable: true,
       filter: { field: "status", type: "text", required: true, options: RUN_STATUS_OPTIONS },
@@ -256,6 +264,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "time",
+      dataIndex: "time",
       title: "开始 / 耗时",
       className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
       sortable: true,
@@ -264,6 +273,7 @@ export function ErrorAnalysisPage() {
     },
     {
       key: "rows",
+      dataIndex: "rows",
       title: "读取 / 推进",
       align: "right",
       className: "font-mono",
@@ -307,7 +317,7 @@ export function ErrorAnalysisPage() {
     endMs: params.endMs,
     pageNum: params.page,
     pageSize: PAGE_SIZE,
-    _orderBy: groupSort ? `${GROUP_SORT_FIELDS[groupSort.key]}:${groupSort.dir}` : undefined,
+    _orderBy: groupSorts.length > 0 ? orderByParam(groupSorts, "") : undefined,
     ...specColumnFilterParams(groupColumns, groupFilters, GROUP_SORT_FIELDS),
   }, mode === "groups" && !invalidFilterError);
 
@@ -317,7 +327,7 @@ export function ErrorAnalysisPage() {
     endMs: params.endMs,
     pageNum: runPage,
     pageSize: PAGE_SIZE,
-    _orderBy: runSort ? `${RUN_SORT_FIELDS[runSort.key]}:${runSort.dir}` : undefined,
+    _orderBy: runSorts.length > 0 ? orderByParam(runSorts, "") : undefined,
     ...specColumnFilterParams(runColumns, runFilters, RUN_SORT_FIELDS),
   }, mode === "runs" && !invalidFilterError);
 
@@ -375,8 +385,8 @@ export function ErrorAnalysisPage() {
   const resetFilters = () => {
     setGroupFilters({});
     setRunFilters({});
-    setGroupSort(null);
-    setRunSort(null);
+    setGroupSorts([]);
+    setRunSorts([]);
     update({ keyword: undefined, startMs: undefined, endMs: undefined, page: 1, runPage: 1 });
   };
   const patchFilters = (patch: Partial<ErrorQueueParams>) => update({ ...patch, page: 1, runPage: 1 });
@@ -507,10 +517,10 @@ export function ErrorAnalysisPage() {
                 rowClassName={(group) => cn("cursor-pointer hover:bg-sunken/50", params.selected === group.id && "bg-accent-soft/40")}
                 onRow={(group) => ({ onClick: () => openGroup(group) })}
                 sortFields={GROUP_SORT_FIELDS}
-                sort={groupSort ? { field: groupSort.key, dir: groupSort.dir } : null}
-                onSortChange={(next) => {
+                sorts={groupSorts}
+                onSortsChange={(next) => {
                   update({ page: 1 });
-                  setGroupSort(next ? { key: next.field, dir: next.dir } : null);
+                  setGroupSorts(next);
                 }}
                 columnFilters={groupFilters}
                 onColumnFiltersChange={(next) => {
@@ -541,10 +551,10 @@ export function ErrorAnalysisPage() {
               rowClassName={() => "cursor-pointer hover:bg-sunken/50"}
               onRow={(run) => ({ onClick: () => setSelectedRun(run) })}
               sortFields={RUN_SORT_FIELDS}
-              sort={runSort ? { field: runSort.key, dir: runSort.dir } : null}
-              onSortChange={(next) => {
+              sorts={runSorts}
+              onSortsChange={(next) => {
                 update({ runPage: 1 });
-                setRunSort(next ? { key: next.field, dir: next.dir } : null);
+                setRunSorts(next);
               }}
               columnFilters={runFilters}
               onColumnFiltersChange={(next) => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { orderByParam } from "@/lib/table-sort";
 import { Fingerprint, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
@@ -42,7 +43,7 @@ const PAGE_SIZE = 25;
 export function IdemPage() {
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [sorts, setSorts] = useState<{ field: string; dir: "asc" | "desc" }[]>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFilterValues>({});
   const debounced = useDebounced(keyword, 250);
 
@@ -131,7 +132,7 @@ export function IdemPage() {
     _page: page,
     _size: PAGE_SIZE,
     _keyword: debounced.trim() || undefined,
-    _orderBy: sort ? `${sort.key}:${sort.dir}` : undefined,
+    _orderBy: sorts.length > 0 ? orderByParam(sorts, "") : undefined,
     ...specColumnFilterParams(columns, columnFilters, SORT_FIELDS),
   });
 
@@ -182,10 +183,10 @@ export function IdemPage() {
           columns={columns}
           dataSource={list}
           loading={isLoading}
-          sort={sort ? { field: sort.key, dir: sort.dir } : null}
-          onSortChange={(next) => {
+          sorts={sorts}
+          onSortsChange={(next) => {
             setPage(1);
-            setSort(next ? { key: next.field, dir: next.dir } : null);
+            setSorts(next);
           }}
           sortFields={SORT_FIELDS}
           columnFilters={columnFilters}
