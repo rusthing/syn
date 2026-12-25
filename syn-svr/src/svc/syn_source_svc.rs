@@ -38,11 +38,11 @@ impl SynSourceSvc {
         let db = get_db_conn()?;
         let mut cond = Condition::all();
         if let Some(kw) = dto.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            cond = cond.add(
-                Condition::any()
-                    .add(Column::Name.contains(kw))
-                    .add(Column::Topic.contains(kw)),
-            );
+            // 多关键字 AND + 单关键字跨列 OR、大小写不敏感、通配符按字面量：统一走 robotech。
+            cond = cond.add(robotech::dao::build_like_condition(
+                kw,
+                &[Column::Name, Column::Topic],
+            ));
         }
         if let Some(kind) = dto.kind {
             cond = cond.add(Column::Kind.eq(i16::from(kind)));

@@ -18,7 +18,7 @@ use syn_api::{SynDeliveryQueryDto, SynDeliveryVo, SyncVerdict, Verdict};
 use crate::dao::SynTaskDao;
 use crate::mo::syn_task::{Column as TaskColumn, Model as TaskModel};
 
-use super::{db_err, error_analysis::contains_like_pattern};
+use super::db_err;
 
 /// 两张表的统一投影。列名与类型必须两边对齐（`union all` 按位置合并）：
 /// 台账行补 `stage='verdict'`、`latency_ms=0`、`detail=null`，明细行直接用自己的值。
@@ -227,12 +227,16 @@ fn build_filters(dto: &SynDeliveryQueryDto, task_ids: Option<&[i64]>) -> (String
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        values.push(contains_like_pattern(kw).into());
-        // 明细行的 record_key 可能为空（自拉链路），用 coalesce 兜住否则 like 结果是 NULL
-        parts.push(
-            "(u.code like $1 escape '!' or coalesce(u.record_key, '') like $1 escape '!')"
-                .to_string(),
-        );
+        // 多关键字 AND：每个关键字各自绑定一次参数、各自一组「code OR record_key」条件。
+        // 口径（拆词 / 小写 / `!` 转义）统一由 robotech::keyword 负责。
+        for pattern in robotech::keyword::like_patterns(kw) {
+            values.push(pattern.into());
+            let n = values.len();
+            // 明细行的 record_key 可能为空（自拉链路），用 coalesce 兜住否则 like 结果是 NULL
+            parts.push(format!(
+                "(lower(u.code) like ${n} escape '!' or coalesce(lower(u.record_key), '') like ${n} escape '!')"
+            ));
+        }
     }
     if let Some(v) = dto.verdict_code() {
         values.push(v.into());
@@ -334,10 +338,29 @@ mod tests {
         };
         let (sql, values) = build_filters(&dto, None);
         assert_eq!(sql.matches("escape '!'").count(), 2);
+        assert!(sql.contains("lower(u.code) like $1 escape '!'"));
+        assert!(sql.contains("coalesce(lower(u.record_key), '') like $1 escape '!'"));
         let Value::String(Some(pattern)) = &values[0] else {
             panic!("keyword 应为字符串绑定")
         };
         assert_eq!(pattern, "%100!%!_done%");
+    }
+
+    #[test]
+    fn multiple_keywords_are_anded_with_their_own_placeholders() {
+        let dto = SynDeliveryQueryDto {
+            keyword: Some("TIMEOUT abc".to_string()),
+            ..Default::default()
+        };
+        let (sql, values) = build_filters(&dto, None);
+        assert_eq!(values.len(), 2);
+        assert!(sql.contains("like $1 escape '!'"), "{sql}");
+        assert!(sql.contains("like $2 escape '!'"), "{sql}");
+        assert!(sql.contains(") and ("), "多关键字之间必须是 AND: {sql}");
+        let Value::String(Some(first)) = &values[0] else { panic!("应为字符串") };
+        let Value::String(Some(second)) = &values[1] else { panic!("应为字符串") };
+        assert_eq!(first, "%timeout%");
+        assert_eq!(second, "%abc%");
     }
 
     #[test]

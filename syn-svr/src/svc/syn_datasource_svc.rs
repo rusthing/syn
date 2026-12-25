@@ -59,12 +59,11 @@ impl SynDatasourceSvc {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            cond = cond.add(
-                Condition::any()
-                    .add(Column::Code.contains(kw))
-                    .add(Column::Name.contains(kw))
-                    .add(Column::Remark.contains(kw)),
-            );
+            // 多关键字 AND + 单关键字跨列 OR、大小写不敏感、通配符按字面量：统一走 robotech。
+            cond = cond.add(robotech::dao::build_like_condition(
+                kw,
+                &[Column::Code, Column::Name, Column::Remark],
+            ));
         }
         if let Some(enabled) = dto.enabled {
             cond = cond.add(Column::Enabled.eq(enabled));

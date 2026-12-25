@@ -29,11 +29,11 @@ impl SynIdemSvc {
         let db = get_db_conn()?;
         let mut cond = Condition::all();
         if let Some(kw) = dto.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            cond = cond.add(
-                Condition::any()
-                    .add(IdemColumn::IdemKey.contains(kw))
-                    .add(IdemColumn::Code.contains(kw)),
-            );
+            // 多关键字 AND + 单关键字跨列 OR、大小写不敏感、通配符按字面量：统一走 robotech。
+            cond = cond.add(robotech::dao::build_like_condition(
+                kw,
+                &[IdemColumn::IdemKey, IdemColumn::Code],
+            ));
         }
         if let Some(name) = dto.task_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let tasks = SynTaskDao::list_by_condition::<_, TaskModel>(

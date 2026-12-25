@@ -296,19 +296,6 @@ fn new_id() -> Result<i64, String> {
         .map_err(|e| e.to_string())
 }
 
-/// 把用户关键字转成“包含”LIKE pattern。先转义转义符本身，再转义 %/_；
-/// 调用点必须显式使用 `ESCAPE '!'`。错误分析与投递查询共用此口径。
-pub(crate) fn contains_like_pattern(keyword: &str) -> String {
-    let mut escaped = String::with_capacity(keyword.len());
-    for ch in keyword.chars() {
-        if matches!(ch, '!' | '%' | '_') {
-            escaped.push('!');
-        }
-        escaped.push(ch);
-    }
-    format!("%{escaped}%")
-}
-
 fn sql_error(e: sea_orm::DbErr) -> String {
     e.to_string()
 }

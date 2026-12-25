@@ -17,7 +17,7 @@ use syn_api::{
 };
 use wheel_rs::time_utils::now_ms;
 
-use super::{db_err, error_analysis::contains_like_pattern, invalid};
+use super::{db_err, invalid};
 use crate::web::ctrl::list_search::{ColKind, append_column_filters};
 
 fn runtime(msg: impl Into<String>) -> SvcError {
@@ -819,28 +819,27 @@ impl SynErrorQuerySvc {
     }
 }
 
-fn push_keyword_value(vals: &mut Vec<sea_orm::Value>, keyword: &str) -> usize {
-    vals.push(contains_like_pattern(keyword).into());
-    vals.len()
-}
-
 /// 组列表关键字：同时搜索组级错误码/原因/最近详情，以及失败事件上的记录键和坐标。
-/// 所有 LIKE 共用同一个绑定参数；事件子查询必须保留 failure 限定。
+/// 每个关键字各自绑定一个参数、各自一条 OR 条件，关键字之间由 `filter.join(" and ")` 取 AND；
+/// 事件子查询必须保留 failure 限定。拆词 / 小写 / `!` 转义统一走 `robotech::keyword::like_patterns`。
 fn push_group_keyword_filter(
     filter: &mut Vec<String>,
     vals: &mut Vec<sea_orm::Value>,
     keyword: &str,
 ) {
-    let n = push_keyword_value(vals, keyword);
-    filter.push(format!(
-        "(g.code like ${n} escape '!' \
-          or coalesce(g.normalized_reason,'') like ${n} escape '!' \
-          or coalesce(g.last_detail,'') like ${n} escape '!' \
-          or exists (select 1 from syn_delivery_log l where l.group_id=g.id \
-              and l.event_kind='failure' and (coalesce(l.record_key,'') like ${n} escape '!' \
-              or cast(l.source_partition as text) like ${n} escape '!' \
-              or cast(l.source_offset as text) like ${n} escape '!')))"
-    ));
+    for pattern in robotech::keyword::like_patterns(keyword) {
+        vals.push(pattern.into());
+        let n = vals.len();
+        filter.push(format!(
+            "(lower(g.code) like ${n} escape '!' \
+              or coalesce(lower(g.normalized_reason),'') like ${n} escape '!' \
+              or coalesce(lower(g.last_detail),'') like ${n} escape '!' \
+              or exists (select 1 from syn_delivery_log l where l.group_id=g.id \
+                  and l.event_kind='failure' and (coalesce(lower(l.record_key),'') like ${n} escape '!' \
+                  or cast(l.source_partition as text) like ${n} escape '!' \
+                  or cast(l.source_offset as text) like ${n} escape '!')))"
+        ));
+    }
 }
 
 fn push_instance_keyword_filter(
@@ -848,11 +847,14 @@ fn push_instance_keyword_filter(
     vals: &mut Vec<sea_orm::Value>,
     keyword: &str,
 ) {
-    let n = push_keyword_value(vals, keyword);
-    filter.push(format!(
-        "(i.instance_key like ${n} escape '!' \
-          or coalesce(i.record_key,'') like ${n} escape '!')"
-    ));
+    for pattern in robotech::keyword::like_patterns(keyword) {
+        vals.push(pattern.into());
+        let n = vals.len();
+        filter.push(format!(
+            "(lower(i.instance_key) like ${n} escape '!' \
+              or coalesce(lower(i.record_key),'') like ${n} escape '!')"
+        ));
+    }
 }
 
 fn push_run_keyword_filter(
@@ -860,12 +862,15 @@ fn push_run_keyword_filter(
     vals: &mut Vec<sea_orm::Value>,
     keyword: &str,
 ) {
-    let n = push_keyword_value(vals, keyword);
-    filter.push(format!(
-        "(r.topic like ${n} escape '!' \
-          or r.source_name like ${n} escape '!' \
-          or coalesce(r.error_detail,'') like ${n} escape '!')"
-    ));
+    for pattern in robotech::keyword::like_patterns(keyword) {
+        vals.push(pattern.into());
+        let n = vals.len();
+        filter.push(format!(
+            "(lower(r.topic) like ${n} escape '!' \
+              or lower(r.source_name) like ${n} escape '!' \
+              or coalesce(lower(r.error_detail),'') like ${n} escape '!')"
+        ));
+    }
 }
 
 fn push_eq<T: Into<sea_orm::Value>>(
@@ -1107,7 +1112,7 @@ fn run_vo(r: &sea_orm::QueryResult) -> Result<SynSourceRunVo, DbErr> {
 #[cfg(test)]
 mod tests {
     use super::{
-        GROUP_RECOVERY_STATES, INSTANCE_RECOVERY_STATES, contains_like_pattern, order_clause,
+        GROUP_RECOVERY_STATES, INSTANCE_RECOVERY_STATES, order_clause,
         order_clause_with_record_key, page_bounds, parse_recovery_states,
         push_group_keyword_filter, push_instance_keyword_filter, push_recovery_filter,
         push_run_keyword_filter, push_time_range, with_optional_filters,
@@ -1187,10 +1192,11 @@ mod tests {
 
     #[test]
     fn like_keywords_escape_wildcards_and_declare_escape_char() {
-        assert_eq!(contains_like_pattern("100%"), "%100!%%");
-        assert_eq!(contains_like_pattern("a_b"), "%a!_b%");
-        assert_eq!(contains_like_pattern("!x"), "%!!x%");
-        assert_eq!(contains_like_pattern("a!%_b"), "%a!!!%!_b%");
+        assert_eq!(robotech::keyword::like_pattern("100%"), "%100!%%");
+        assert_eq!(robotech::keyword::like_pattern("a_b"), "%a!_b%");
+        assert_eq!(robotech::keyword::like_pattern("!x"), "%!!x%");
+        assert_eq!(robotech::keyword::like_pattern("a!%_b"), "%a!!!%!_b%");
+        assert_eq!(robotech::keyword::like_pattern("ABC"), "%abc%");
 
         let mut group = Vec::new();
         let mut group_values = Vec::new();
@@ -1208,6 +1214,15 @@ mod tests {
         push_run_keyword_filter(&mut run, &mut run_values, "a_b");
         assert_eq!(run[0].matches("escape '!'").count(), 3);
 
+        // 多关键字：拆成多条 AND 条件，各自绑定独立的占位符
+        let mut multi = Vec::new();
+        let mut multi_values = Vec::new();
+        push_group_keyword_filter(&mut multi, &mut multi_values, "TIMEOUT 138");
+        assert_eq!(multi.len(), 2);
+        assert_eq!(multi_values.len(), 2);
+        assert!(multi[0].contains("$1 escape '!'"));
+        assert!(multi[1].contains("$2 escape '!'"));
+
         for values in [&group_values, &instance_values, &run_values] {
             let sea_orm::Value::String(Some(pattern)) = &values[0] else {
                 panic!("keyword 必须绑定为字符串")
@@ -1224,10 +1239,10 @@ mod tests {
         assert_eq!(values.len(), 1, "同一关键字只绑定一次");
         let sql = &filter[0];
         for expected in [
-            "g.code like $1 escape '!'",
-            "coalesce(g.normalized_reason,'') like $1 escape '!'",
-            "coalesce(g.last_detail,'') like $1 escape '!'",
-            "coalesce(l.record_key,'') like $1 escape '!'",
+            "lower(g.code) like $1 escape '!'",
+            "coalesce(lower(g.normalized_reason),'') like $1 escape '!'",
+            "coalesce(lower(g.last_detail),'') like $1 escape '!'",
+            "coalesce(lower(l.record_key),'') like $1 escape '!'",
             "cast(l.source_partition as text) like $1 escape '!'",
             "cast(l.source_offset as text) like $1 escape '!'",
             "l.event_kind='failure'",
