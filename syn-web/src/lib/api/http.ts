@@ -9,6 +9,7 @@
  */
 
 import type { QueryScalar, QueryValue } from "../api-types";
+import { rememberListResponse } from "../list-meta";
 import { authHeaders, handleUnauthorized } from "../auth-core";
 import type { SyncReply } from "./types";
 
@@ -102,10 +103,11 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
 async function rawFetch(
   path: string,
   options: RequestOptions = {},
-): Promise<{ response: Response; text: string }> {
+): Promise<{ response: Response; text: string; url: string }> {
   const { method = "GET", query, body, signal, timeoutMs = 15_000 } = options;
   const timeout = AbortSignal.timeout(timeoutMs);
   const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const requestUrl = buildUrl(path, query);
 
   // 与其余六站同口径：required 模式带 Bearer + 真实 X-User-Id，
   // disabled（开发）模式固定系统账号 0。
@@ -117,7 +119,7 @@ async function rawFetch(
 
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, query), {
+    response = await fetch(requestUrl, {
       method,
       signal: composed,
       // 认证走 adm 下发的 HttpOnly Cookie，浏览器只在带凭据时才会自动附带
@@ -137,12 +139,12 @@ async function rawFetch(
     throw new ApiError("登录状态已失效，请重新登录", 401);
   }
 
-  return { response, text: await response.text() };
+  return { response, text: await response.text(), url: requestUrl };
 }
 
 /** CRUD 请求：拆 `Ro<T>`，非 1 一律抛错 */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { response, text } = await rawFetch(path, options);
+  const { response, text, url } = await rawFetch(path, options);
 
   let payload: Ro<T> | null = null;
   if (text) {
@@ -176,6 +178,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     );
   }
 
+  if ((options.method ?? "GET").toUpperCase() === "GET") {
+    rememberListResponse(payload.extra, url);
+  }
   return payload.extra as T;
 }
 
