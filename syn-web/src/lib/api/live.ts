@@ -246,8 +246,28 @@ const num = (v: string | number | null | undefined): number => {
 };
 
 /** `PageRx<T>` → 控制台的 `Page<U>`；`total` 是 `U64` 字符串，要转成 number */
+const LIST_META = Symbol.for("rusthing.list.meta");
+
+/** 保留列表 HTTP 层贴在原始行上的请求元信息，供 SpecTable 自动导出/多选使用。 */
+function carryListMeta<U>(mapped: U, raw: unknown): U {
+  if (mapped && typeof mapped === "object" && raw && typeof raw === "object") {
+    const meta = (raw as Record<PropertyKey, unknown>)[LIST_META];
+    if (meta) {
+      Object.defineProperty(mapped as object, LIST_META, {
+        value: meta,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
+  return mapped;
+}
+
 function toPage<T, U>(raw: WirePage<T>, map: (row: T) => U): Page<U> {
-  return { total: num(raw?.total), list: (raw?.list ?? []).map(map) };
+  return {
+    total: num(raw?.total),
+    list: (raw?.list ?? []).map((row) => carryListMeta(map(row), row)),
+  };
 }
 
 const ZERO_STATS: TaskStats = {
