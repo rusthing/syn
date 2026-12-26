@@ -29,7 +29,7 @@ use wheel_rs::time_utils::now_ms;
 
 use super::invalid;
 use crate::dao::{SynTaskDao, SynTaskVersionDao};
-use crate::mo::syn_task::{ActiveModel, Column, Model};
+use crate::mo::syn_task::{ActiveModel, Column, Entity, Model};
 use crate::mo::syn_task_version::{ActiveModel as VersionModel};
 use crate::store;
 use robotech::api::U64;
@@ -100,6 +100,34 @@ impl SynTaskSvc {
             total,
             list.into_iter().map(SynTaskVo::from).collect(),
         ))
+    }
+
+    /// # 按检索参数查询指定列的去重值（列筛选「数据库值筛选」）
+    ///
+    /// 只开放 `topic` 列；条件与 `search_page` 同源（`SynTaskDao::LIKE_COLUMNS`）。
+    pub async fn search_values(
+        params: SearchParams,
+        field: &str,
+        value_keyword: Option<&str>,
+        limit: u32,
+        with_count: bool,
+    ) -> Result<robotech::dao::ColumnValues, SvcError> {
+        const VALUE_FIELDS: &[&str] = &["topic"];
+        if !VALUE_FIELDS.contains(&field) {
+            return Err(invalid("_field", format!("字段 {field} 不允许数据库值筛选")));
+        }
+        let db = get_db_conn()?;
+        let cond = build_search_condition(&params, SynTaskDao::LIKE_COLUMNS);
+        let values = robotech::dao::query_column_values::<_, Entity>(
+            db.as_ref(),
+            cond,
+            field,
+            value_keyword,
+            limit,
+            with_count,
+        )
+        .await?;
+        Ok(values)
     }
 
     /// # 全量列表

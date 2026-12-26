@@ -10,6 +10,9 @@ import { ConfirmDialog } from "@/components/ui/Drawer";
 import { Switch } from "@/components/ui/Switch";
 import { PageHeader, StatCard, StatCardRow } from "@/components/page";
 import { SpecTable, specColumnFilterParams, type SpecColumn } from "@/components/SpecTable";
+import { columnValuesLoader } from "@/lib/crud-api";
+
+const loadColumnValues = columnValuesLoader("/syn/task");
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
@@ -98,6 +101,7 @@ export function TasksPage() {
       // topic 是重复度很高的字符串列：按枚举给多选，比让人手打前缀好用
       filter: {
         required: true,
+        dbValues: true,
         options: topics.map((item) => ({ value: item, label: item })),
       },
       render: (value) => <span className="font-mono text-[11px]">{String(value ?? "")}</span>,
@@ -352,6 +356,7 @@ export function TasksPage() {
             setPage(1);
             setColumnFilters(next);
           }}
+          loadColumnValues={loadColumnValues}
           pagination={{
             current: page,
             pageSize: PAGE_SIZE,
