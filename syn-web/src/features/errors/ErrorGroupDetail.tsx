@@ -65,7 +65,14 @@ export function ErrorGroupDetail({
       dataIndex: "record",
       title: "记录 / 实例",
       sortable: true,
-      filter: { field: "record_key", type: "text", placeholder: "记录键" },
+      // 后端组内实例排序白名单只有 record_key；筛选仍可分别按记录键与实例键查询。
+      sortFields: ["record_key"],
+      filter: {
+        fields: [
+          { label: "记录", field: "record_key", type: "text", required: false, placeholder: "记录键" },
+          { label: "实例", field: "instance_key", type: "text", required: false, placeholder: "实例键" },
+        ],
+      },
       render: (_value, item) => (
         <span className="block min-w-0">
           <span className="block truncate font-mono text-[11px] text-ink-soft" title={item.recordKey ?? item.instanceKey}>

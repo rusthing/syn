@@ -130,9 +130,17 @@ export function ErrorAnalysisPage() {
     {
       key: "problem",
       dataIndex: "problem",
-      title: "问题 / 错误码",
+      title: "错误码 / 问题",
       sortable: true,
-      filter: { field: "code", type: "text", required: true, placeholder: "错误码" },
+      // 后端问题组排序白名单只有 code，没有 normalized_reason；显式保留按错误码排序，
+      // 筛选仍按展示顺序同时支持「错误码」与「问题」。
+      sortFields: ["code"],
+      filter: {
+        fields: [
+          { label: "错误码", field: "code", type: "text", required: true, placeholder: "错误码" },
+          { label: "问题", field: "normalized_reason", type: "text", required: false, placeholder: "问题包含" },
+        ],
+      },
       render: (_value, group) => (
         <div className="max-w-[310px]">
           <div className="flex items-center gap-1.5">
@@ -185,7 +193,12 @@ export function ErrorAnalysisPage() {
       align: "right",
       className: "font-mono",
       sortable: true,
-      filter: { field: "event_count", type: "number", required: true, placeholder: "事件数" },
+      filter: {
+        fields: [
+          { label: "事件", field: "event_count", type: "number", required: true, placeholder: "事件数" },
+          { label: "实例", field: "instance_count", type: "number", required: true, placeholder: "实例数" },
+        ],
+      },
       render: (_value, group) => (
         <>
           <span className="text-[12px] font-semibold text-ink">{count(group.eventCount)}</span>
@@ -268,7 +281,12 @@ export function ErrorAnalysisPage() {
       title: "开始 / 耗时",
       className: "whitespace-nowrap font-mono text-[10.5px] text-muted",
       sortable: true,
-      filter: { field: "started_ms", type: "datetime", precision: "datetime", required: true },
+      filter: {
+        fields: [
+          { label: "开始时间", field: "started_ms", type: "datetime", precision: "datetime", required: true },
+          { label: "耗时", field: "duration_ms", type: "number", required: true, placeholder: "耗时毫秒" },
+        ],
+      },
       render: (_value, run) => (<>{formatCompact(run.startedMs)}<div>{formatDuration(run.durationMs)}</div></>),
     },
     {
@@ -278,7 +296,12 @@ export function ErrorAnalysisPage() {
       align: "right",
       className: "font-mono",
       sortable: true,
-      filter: { field: "rows_fetched", type: "number", required: true, placeholder: "读取行数" },
+      filter: {
+        fields: [
+          { label: "读取", field: "rows_fetched", type: "number", required: true, placeholder: "读取行数" },
+          { label: "推进", field: "rows_advanced", type: "number", required: true, placeholder: "推进行数" },
+        ],
+      },
       render: (_value, run) => <>{count(run.rowsFetched)} / {count(run.rowsAdvanced)}</>,
     },
     {
@@ -286,6 +309,17 @@ export function ErrorAnalysisPage() {
       title: "成功 / 跳过 / 失败 / 重试",
       align: "right",
       className: "font-mono text-[11px]",
+      // 后端抽取运行排序白名单不含四个判定计数，显式关闭表头排序，避免请求被拒；
+      // 四个计数字段仍按展示顺序提供多字段筛选。
+      sortable: false,
+      filter: {
+        fields: [
+          { label: "成功", field: "success_count", type: "number", required: true },
+          { label: "跳过", field: "skip_count", type: "number", required: true },
+          { label: "失败", field: "fatal_count", type: "number", required: true },
+          { label: "重试", field: "retriable_count", type: "number", required: true },
+        ],
+      },
       render: (_value, run) => (
         <>
           <span className="text-success">{count(run.successCount)}</span> / {count(run.skipCount)} / <span className="text-danger">{count(run.fatalCount)}</span> / <span className="text-warn">{count(run.retriableCount)}</span>
