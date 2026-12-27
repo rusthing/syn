@@ -166,7 +166,7 @@ fn order_clause_with_record_key(
             if !allowed.contains(&col) {
                 return Err(runtime(format!("非法排序字段: {col}")));
             }
-            let col_alias = if col == "record_key" {
+            let col_alias = if col == "record_key" || col == "instance_key" {
                 record_key_alias
             } else {
                 alias
@@ -274,6 +274,7 @@ const GROUP_SORT: &[&str] = &[
     "unrecovered_count",
     "recovery_state",
     "code",
+    "normalized_reason",
     "stage",
 ];
 const INSTANCE_SORT: &[&str] = &[
@@ -282,6 +283,7 @@ const INSTANCE_SORT: &[&str] = &[
     "failure_count",
     "recovery_state",
     "record_key",
+    "instance_key",
 ];
 const EVENT_SORT: &[&str] = &["create_ms", "verdict", "code", "stage", "event_kind"];
 const RUN_SORT: &[&str] = &[
@@ -291,6 +293,10 @@ const RUN_SORT: &[&str] = &[
     "status",
     "rows_fetched",
     "rows_advanced",
+    "success_count",
+    "skip_count",
+    "fatal_count",
+    "retriable_count",
 ];
 /// 问题组恢复状态；`mixed` 只用于组聚合状态精确匹配。
 const GROUP_RECOVERY_STATES: &[&str] = &[
@@ -1112,7 +1118,8 @@ fn run_vo(r: &sea_orm::QueryResult) -> Result<SynSourceRunVo, DbErr> {
 #[cfg(test)]
 mod tests {
     use super::{
-        GROUP_RECOVERY_STATES, INSTANCE_RECOVERY_STATES, order_clause,
+        GROUP_RECOVERY_STATES, GROUP_SORT, INSTANCE_RECOVERY_STATES, INSTANCE_SORT, RUN_SORT,
+        order_clause,
         order_clause_with_record_key, page_bounds, parse_recovery_states,
         push_group_keyword_filter, push_instance_keyword_filter, push_recovery_filter,
         push_run_keyword_filter, push_time_range, with_optional_filters,
@@ -1160,7 +1167,7 @@ mod tests {
     fn group_instance_record_key_orders_from_instance_table() {
         let sql = order_clause_with_record_key(
             Some("record_key:asc".into()),
-            &["record_key", "last_failure_ms"],
+            INSTANCE_SORT,
             "gi",
             "last_failure_ms",
             "instance_id",
@@ -1169,6 +1176,35 @@ mod tests {
         .unwrap();
         assert!(sql.starts_with("i.record_key asc"), "{sql}");
         assert!(sql.ends_with("gi.instance_id desc"), "{sql}");
+    }
+
+    #[test]
+    fn composite_column_sort_fields_are_accepted() {
+        assert_eq!(
+            order_clause(Some("code:asc,normalized_reason:asc".into()), GROUP_SORT, "g", "last_seen_ms", "id").unwrap(),
+            "g.code asc, g.normalized_reason asc, g.id desc"
+        );
+        assert_eq!(
+            order_clause(
+                Some("success_count:asc,skip_count:asc,fatal_count:asc,retriable_count:asc".into()),
+                RUN_SORT,
+                "r",
+                "started_ms",
+                "id",
+            )
+            .unwrap(),
+            "r.success_count asc, r.skip_count asc, r.fatal_count asc, r.retriable_count asc, r.id desc"
+        );
+        let sql = order_clause_with_record_key(
+            Some("record_key:asc,instance_key:asc".into()),
+            INSTANCE_SORT,
+            "gi",
+            "last_failure_ms",
+            "instance_id",
+            "i",
+        )
+        .unwrap();
+        assert_eq!(sql, "i.record_key asc, i.instance_key asc, gi.instance_id desc");
     }
 
     #[test]

@@ -132,9 +132,6 @@ export function ErrorAnalysisPage() {
       dataIndex: "problem",
       title: "错误码 / 问题",
       sortable: true,
-      // 后端问题组排序白名单只有 code，没有 normalized_reason；显式保留按错误码排序，
-      // 筛选仍按展示顺序同时支持「错误码」与「问题」。
-      sortFields: ["code"],
       filter: {
         fields: [
           { label: "错误码", field: "code", type: "text", required: true, placeholder: "错误码" },
@@ -309,9 +306,7 @@ export function ErrorAnalysisPage() {
       title: "成功 / 跳过 / 失败 / 重试",
       align: "right",
       className: "font-mono text-[11px]",
-      // 后端抽取运行排序白名单不含四个判定计数，显式关闭表头排序，避免请求被拒；
-      // 四个计数字段仍按展示顺序提供多字段筛选。
-      sortable: false,
+      sortable: true,
       filter: {
         fields: [
           { label: "成功", field: "success_count", type: "number", required: true },

@@ -65,8 +65,6 @@ export function ErrorGroupDetail({
       dataIndex: "record",
       title: "记录 / 实例",
       sortable: true,
-      // 后端组内实例排序白名单只有 record_key；筛选仍可分别按记录键与实例键查询。
-      sortFields: ["record_key"],
       filter: {
         fields: [
           { label: "记录", field: "record_key", type: "text", required: false, placeholder: "记录键" },
