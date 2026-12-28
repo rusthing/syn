@@ -69,7 +69,7 @@ export function OverviewPage() {
       />
 
       {isLoading ? (
-        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
