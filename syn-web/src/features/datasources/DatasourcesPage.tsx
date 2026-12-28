@@ -204,7 +204,7 @@ export function DatasourcesPage() {
         }
       />
 
-      <StatCardRow storageKey="syn-datasources" title="数据源概览" cols="sm:grid-cols-3">
+      <StatCardRow storageKey="syn-datasources" title="数据源概览">
         <StatCard
           label="数据源总数"
           value={error && !data ? "—" : list.length}

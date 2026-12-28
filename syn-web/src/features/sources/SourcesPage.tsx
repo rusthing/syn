@@ -77,7 +77,7 @@ export function SourcesPage() {
         }
       />
 
-      <StatCardRow storageKey="syn-sources" title="抽取概览" cols="sm:grid-cols-3">
+      <StatCardRow storageKey="syn-sources" title="抽取概览">
         <StatCard label="抽取总数" value={list.length} suffix={`/ ${enabled} 启用`} icon={<Radio className="size-4" />} />
         <StatCard label="累计行数" value={totalRows.toLocaleString()} suffix="行" icon={<DatabaseZap className="size-4" />} />
         <StatCard
