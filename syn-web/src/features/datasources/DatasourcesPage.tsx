@@ -20,6 +20,7 @@ import type { DatasourceInfo } from "@/lib/api/types";
 import { useDatasourceMutations, useDatasources } from "@/hooks/use-sources";
 import { sortRows, type SortState } from "@/lib/table-sort";
 import { DatasourceEditorDrawer } from "./DatasourceEditorDrawer";
+import { listImportConfig } from "@/lib/list-import";
 
 /** 本地排序：SpecTable 的排序字段与页面 sort.key 一一对应 */
 const SORT_FIELDS: Record<string, string> = {
@@ -29,6 +30,21 @@ const SORT_FIELDS: Record<string, string> = {
   update_ms: "update_ms",
   enabled: "enabled",
 };
+
+/** 列表导入：经 adm 代理走 IEH，逐行调用 `POST /syn/datasource`。 */
+const importConfig = listImportConfig({
+  prefix: "/syn/datasource",
+  title: "数据源",
+  columns: [
+    { label: "编码", field: "code", required: true },
+    { label: "名称", field: "name", required: true },
+    { label: "数据库引擎", field: "engine" },
+    { label: "连接串", field: "url", required: true },
+    { label: "连接池上限", field: "maxConnections", kind: 1, required: true },
+    { label: "启用", field: "enabled", kind: 3 },
+    { label: "备注", field: "remark" },
+  ],
+});
 
 export function DatasourcesPage() {
   const { data, isLoading, error, refetch } = useDatasources();
@@ -246,6 +262,7 @@ export function DatasourcesPage() {
 
       <SpecTable<DatasourceInfo>
         pageKey="datasources"
+        importConfig={importConfig}
         minWidth={1040}
         onReload={() => void refetch()}
         columns={columns}
