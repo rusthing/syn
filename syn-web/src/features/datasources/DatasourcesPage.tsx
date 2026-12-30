@@ -141,6 +141,7 @@ export function DatasourcesPage() {
       title: "启用",
       dataIndex: "enabled",
       align: "center",
+      fixed: "right",
       toggle: true,
       filter: {
         field: "enabled",

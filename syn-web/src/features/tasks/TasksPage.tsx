@@ -175,6 +175,8 @@ export function TasksPage() {
       dataIndex: "enabled",
       width: 76,
       align: "center",
+      fixed: "right",
+      toggle: {},
       filter: { type: "boolean", required: true },
       render: (_value, task) => (
         <Switch
