@@ -646,7 +646,7 @@ async fn fetch_sql(
     position: Option<&str>,
 ) -> Result<Vec<FetchedRow>, String> {
     let datasource = spec.datasource.as_deref().ok_or("spec.datasource 缺失")?;
-    let (_, engine) = DbSinks::pool_for(datasource)
+    let (pool, engine) = DbSinks::pool_for(datasource)
         .await
         .map_err(|e| format!("{}: {}", e.code, e.detail))?;
     let dialect = dialect_of(engine);
@@ -663,8 +663,20 @@ async fn fetch_sql(
         .map(|p| serde_json::from_str(p).unwrap_or_else(|_| vec![p.to_string()]))
         .filter(|v| v.len() == 2);
 
-    let extra = vec![format!("{c} as k0"), format!("{t} as k1")];
-    let select_list = build_select_list(dialect, "s", &extra);
+    // 游标列按文本取回：水位本来就是文本（见下面的 position 序列化），而 MySQL 的
+    // DATETIME / TINYINT 用 Any driver 取 String 会解码失败，水位会悄悄退化成空串，
+    // 下一轮 `CAST('' AS DATETIME(3))` 得到 NULL、比较恒假，增量直接停住。
+    // 让 SQL 层先转成字符串，PG / SQLite 保持原样（不改变已有水位的格式）。
+    let key_expr = |col: &str| match dialect {
+        Dialect::Mysql => format!("CAST({col} AS CHAR)"),
+        _ => col.to_string(),
+    };
+    let extra = vec![
+        format!("{} as k0", key_expr(&c)),
+        format!("{} as k1", key_expr(&t)),
+    ];
+    let head = row_expr(spec, datasource, &pool, engine, dialect).await?;
+    let select_list = format!("{head}, {}", extra.join(", "));
     let mut sql = format!("select {select_list} from {from} s");
     let mut conds: Vec<String> = Vec::new();
     if let Some(_values) = values.as_ref() {
@@ -735,21 +747,8 @@ async fn fetch_snapshot_page(
         .map_err(|e| format!("{}: {}", e.code, e.detail))?;
     let dialect = dialect_of(engine);
     let from = row_source(spec, dialect)?;
-    // MySQL 裸列 `s.*` 会让 sqlx Any driver 在解码阶段拒绝 TINYINT 等类型；
-    // 先按 information_schema 核一遍真实列，整行拼成 JSON 文本列 `row`，
-    // 数值/标志位都在 SQL 层转成字符串，解码只认文本，与 PG 的 to_jsonb(s)::text 同口径。
-    let row_expr = match dialect {
-        Dialect::Mysql => {
-            let table = spec.table_or_empty();
-            let cols = DbSinks::columns(datasource, &pool, engine, table)
-                .await
-                .map_err(|e| format!("{}: {}", e.code, e.detail))?;
-            let mut ordered: Vec<&String> = cols.keys().collect();
-            ordered.sort();
-            mysql_row_json(&ordered, dialect)?
-        }
-        _ => build_select_list(dialect, "s", &[]),
-    };
+    // 整行取法按方言走：MySQL 要按真实列名拼整行 JSON 文本，绕开 Tiny 等类型的解码拒绝。
+    let row_expr = row_expr(spec, datasource, &pool, engine, dialect).await?;
     let sql = if spec.snapshot_batched {
         format!(
             "select {row_expr} from {from} s limit {} offset {offset}",
@@ -880,9 +879,17 @@ fn quote_col(alias: &str, raw: &str, dialect: Dialect) -> Result<String, String>
 /// `fetch_all` 在解码阶段就报 "Any driver does not support MySql type"。裸列 `s.*`
 /// 会让整批行都折在这一步，即使上层根本没取这一列。
 ///
-/// 与 PG 的 `to_jsonb(s)::text as row` 同口径：在 SQL 层把整行包成一个 JSON 对象，
-/// 每个值先 `CAST(... AS CHAR)` 转成文本（标志位/数值都退化成字符串），外层再
+/// 与 PG 的 `to_jsonb(s)::text` 同口径：整行在 SQL 层包成一个 JSON 对象，外层
 /// `CAST(... AS CHAR)` 让结果列是普通字符串，解码只走文本分支，不再碰底层数值类型。
+///
+/// **列值本身不做 `CAST(... AS CHAR)`**：`JSON_OBJECT` 自己按类型写 JSON，整数/小数
+/// 仍是 JSON 数字（实测 `{"id": 1, "amount": 12.3400, "big": 18446744073709551615}`），
+/// 时间按 MySQL 的 JSON 编码规则变成字符串，二进制变成 `base64:typeNN:` 前缀的字符串，
+/// NULL 保持 null。逐列转文本会把所有数值退化成 `"1"`，既丢保真度，也和 PG 侧
+/// `to_jsonb` 出来的类型对不上。
+///
+/// 结果列别名必须走 [`Dialect::quote_ident`]：`ROW` 从 MySQL 8.0 起是保留字，
+/// 裸写 ``AS row`` 直接报 1064（8.0.46 / 9.x 实测），加反引号才合法。
 ///
 /// 列名来自 `information_schema` 内省结果，逐个过标识符白名单后再拼，不接受配置里
 /// 的原始列名直接进 SQL。
@@ -890,14 +897,14 @@ fn mysql_row_json(cols: &[&String], dialect: Dialect) -> Result<String, String> 
     let mut pairs = Vec::with_capacity(cols.len());
     for col in cols {
         let quoted = quote_col("s", col, dialect)?;
-        // 每列值先转文本：Tiny/数值/时间戳都按字符串进 JSON，空值由 JSON 自己留 null
-        pairs.push(format!(
-            "'{}', CAST({quoted} AS CHAR)",
-            escape_json_key(col)
-        ));
+        // 值原样进 JSON：数值保留数字类型，空值由 JSON 自己留 null
+        pairs.push(format!("'{}', {quoted}", escape_json_key(col)));
     }
     let object = format!("JSON_OBJECT({})", pairs.join(", "));
-    Ok(format!("CAST({object} AS CHAR) AS row"))
+    Ok(format!(
+        "CAST({object} AS CHAR) AS {}",
+        dialect.quote_ident("row")
+    ))
 }
 
 /// JSON_OBJECT 键名只收白名单标识符（`[A-Za-z_][A-Za-z0-9_]*`），这里再兜一道转义，
@@ -910,7 +917,8 @@ fn escape_json_key(raw: &str) -> String {
 ///
 /// 整行取法按方言分叉，`extra` 是附加列（游标 k0/k1）：
 /// - PG：`to_jsonb(s)::text as row`，整行转 jsonb 再转文本，上层按 JSON 解析；
-/// - MySQL 快照：整行 JSON 文本（见 [`mysql_row_json`]），绕开 Tiny 等类型的解码拒绝；
+/// - MySQL：裸列 `s.*`，**只作为 [`row_expr`] 拿不到列名时（手写 SQL）的兜底**；
+///   有表名时走 [`mysql_row_json`] 的整行 JSON 文本，见下方的类型说明；
 /// - SQLite：直出结果集，走别名兜底。
 fn build_select_list(dialect: Dialect, alias: &str, extra: &[String]) -> String {
     let head = match dialect {
@@ -918,14 +926,45 @@ fn build_select_list(dialect: Dialect, alias: &str, extra: &[String]) -> String 
         // 直接取 jsonb 列会在解码阶段报 "Any driver does not support the Postgres type"；
         // 转成文本后由 row_from_row 按 JSON 字符串解析，跨驱动一致。
         Dialect::Postgres => format!("to_jsonb({alias})::text as row"),
-        // 游标增量路径：游标列由手写 SQL 自行 CAST，裸列兜底；裸列的 Tiny 解码问题
-        // 只在快照路径暴露，快照已改走 [`mysql_row_json`] 整行 JSON 文本。
+        // 裸列会让 Any driver 在解码阶段拒绝 Tiny（见 [`mysql_row_json`]）——这跟快照
+        // 还是游标无关，两条路径都会踩到。只有手写 SQL 无法内省列名时才落到这里。
         Dialect::Mysql => format!("{alias}.*"),
         Dialect::Sqlite => format!("{alias} as row"),
     };
     let mut cols = vec![head];
     cols.extend(extra.iter().cloned());
     cols.join(", ")
+}
+
+/// # 整行结果列的表达式（快照与游标增量共用）
+///
+/// MySQL 的整行要先按 `information_schema` 内省出真实列名才能拼 [`mysql_row_json`]，
+/// 所以这一步需要连接池；PG / SQLite 直接由 [`build_select_list`] 给出。
+///
+/// 手写 SQL（`spec.sql`）没有表名可内省，只能退回裸列 `s.*`：这种配置下 TINYINT 的
+/// 解码限制仍在，要绕开就得给表名，或者改用手写 SQL 自己把列 `CAST` 成文本。
+async fn row_expr(
+    spec: &SourceSpec,
+    datasource: &str,
+    pool: &sqlx_core::any::AnyPool,
+    engine: syn_api::DbEngine,
+    dialect: Dialect,
+) -> Result<String, String> {
+    if dialect != Dialect::Mysql {
+        return Ok(build_select_list(dialect, "s", &[]));
+    }
+    let table = spec.table_or_empty();
+    if table.is_empty() {
+        return Ok(build_select_list(dialect, "s", &[]));
+    }
+    let mut names: Vec<String> = DbSinks::columns(datasource, pool, engine, table)
+        .await
+        .map_err(|e| format!("{}: {}", e.code, e.detail))?
+        .into_keys()
+        .collect();
+    names.sort();
+    let cols: Vec<&String> = names.iter().collect();
+    mysql_row_json(&cols, dialect)
 }
 
 /// 源库标识符：大小写都收，拼进 SQL 前一律按方言包引号（`quote_table` / `quote_col`），
@@ -1492,7 +1531,8 @@ mod tests {
             build_select_list(Dialect::Postgres, "s", &extra),
             "to_jsonb(s)::text as row, s.\"ID\" as k1"
         );
-        // MySQL 5.7 没有整行转 JSON 的函数：取裸列，由 row_from_row 按列名拼装
+        // MySQL 有表名时整行走 mysql_row_json；拿不到列名（手写 SQL）才退回裸列，
+        // 由 row_from_row 按列名拼装。裸列的 TINYINT 解码限制见 mysql_row_json 注释。
         assert_eq!(
             build_select_list(Dialect::Mysql, "s", &extra),
             "s.*, s.\"ID\" as k1"
@@ -1501,18 +1541,19 @@ mod tests {
     }
 
     #[test]
-    fn mysql_snapshot_wraps_row_as_json_text() {
+    fn mysql_row_json_keeps_value_types_and_quotes_alias() {
         let owned: Vec<String> = ["ID", "CODE", "IS_ENABLED"]
             .iter()
             .map(|s| s.to_string())
             .collect();
         let cols: Vec<&String> = owned.iter().collect();
         let expr = mysql_row_json(&cols, Dialect::Mysql).unwrap();
-        // 每列值先 CAST 成文本，整行再 CAST 成 CHAR 结果列，列名固定为 row
+        // 列值原样进 JSON（数值仍是数字，不 CAST 成文本），整行再 CAST 成 CHAR 结果列；
+        // 别名必须反引号包住：ROW 从 MySQL 8.0 起是保留字，裸写 `AS row` 报 1064。
         assert_eq!(
             expr,
-            "CAST(JSON_OBJECT('ID', CAST(s.`ID` AS CHAR), 'CODE', CAST(s.`CODE` AS CHAR), \
-             'IS_ENABLED', CAST(s.`IS_ENABLED` AS CHAR)) AS CHAR) AS row"
+            "CAST(JSON_OBJECT('ID', s.`ID`, 'CODE', s.`CODE`, 'IS_ENABLED', s.`IS_ENABLED`) \
+             AS CHAR) AS `row`"
         );
         // 非白名单标识符拒绝拼接
         let bad_owned = vec!["ID; DROP TABLE x".to_string()];
